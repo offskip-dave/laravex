@@ -43,4 +43,3 @@ defmodule Laravex.MixProject do
     ]
   end
 end
-

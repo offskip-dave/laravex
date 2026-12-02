@@ -78,7 +78,10 @@ defmodule Laravex.Database.Blueprint do
   def unsigned_small_integer(bp, name, opts \\ []), do: col(bp, name, "INTEGER", opts)
   def boolean(bp, name, opts \\ []), do: col(bp, name, "INTEGER", opts)
   def timestamp(bp, name, opts \\ []), do: col(bp, name, "TEXT", opts)
-  def timestamps(bp), do: bp |> string("created_at", nullable: true) |> string("updated_at", nullable: true)
+
+  def timestamps(bp),
+    do: bp |> string("created_at", nullable: true) |> string("updated_at", nullable: true)
+
   def remember_token(bp), do: string(bp, "remember_token", nullable: true)
   def foreign_id(bp, name, opts \\ []), do: col(bp, name, "INTEGER", opts)
 
@@ -243,8 +246,12 @@ defmodule Laravex.Database.Blueprint do
   end
 
   defp references_on_delete(nil), do: ""
-  defp references_on_delete(action) when is_atom(action), do: " ON DELETE #{String.upcase(to_string(action))}"
-  defp references_on_delete(action) when is_binary(action), do: " ON DELETE #{String.upcase(action)}"
+
+  defp references_on_delete(action) when is_atom(action),
+    do: " ON DELETE #{String.upcase(to_string(action))}"
+
+  defp references_on_delete(action) when is_binary(action),
+    do: " ON DELETE #{String.upcase(action)}"
 
   defp column_name_from_sql(sql) do
     sql |> String.split(" ", parts: 2) |> List.first() |> to_string()

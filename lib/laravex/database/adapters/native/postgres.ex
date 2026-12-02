@@ -5,6 +5,7 @@ defmodule Laravex.Database.Adapters.Native.Postgres do
   @impl true
   def path do
     c = Laravex.Database.Connection.config()
+
     "#{Map.get(c, "host", "127.0.0.1")}:#{Map.get(c, "port", "5432")}/#{Map.get(c, "database", "laravex")}"
   end
 

@@ -34,7 +34,11 @@ defmodule Laravex.Observability do
 
   def record_job(job, result) do
     ensure()
-    :ets.insert(@table, {:job, %{job: inspect(job), result: inspect(result), at: DateTime.utc_now()}})
+
+    :ets.insert(
+      @table,
+      {:job, %{job: inspect(job), result: inspect(result), at: DateTime.utc_now()}}
+    )
   end
 
   def entries(type \\ :request) do

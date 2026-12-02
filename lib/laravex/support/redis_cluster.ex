@@ -9,8 +9,10 @@ defmodule Laravex.Support.RedisCluster do
   @slots 16_384
 
   def enabled? do
-    to_string(System.get_env("REDIS_CLUSTER") || Laravex.Config.Repository.get("database.redis.options.cluster") || "")
-    in ["true", "1", "redis"]
+    to_string(
+      System.get_env("REDIS_CLUSTER") ||
+        Laravex.Config.Repository.get("database.redis.options.cluster") || ""
+    ) in ["true", "1", "redis"]
   end
 
   def slot(key) when is_binary(key) do
@@ -25,7 +27,9 @@ defmodule Laravex.Support.RedisCluster do
 
   def nodes do
     case Laravex.Config.Repository.get("database.redis.clusters.default") do
-      list when is_list(list) and list != [] -> list
+      list when is_list(list) and list != [] ->
+        list
+
       _ ->
         cfg = Laravex.Support.RedisClient.config()
         [%{"host" => cfg.host, "port" => cfg.port}]

@@ -6,6 +6,7 @@ defmodule Laravex.Auth.Password do
   def broker(name \\ nil) do
     name = name || Laravex.Config.Repository.get("auth.defaults.passwords", "users")
     cfg = Laravex.Config.Repository.get("auth.passwords.#{name}", %{})
+
     %{
       name: name,
       table: Map.get(cfg, "table") || "password_reset_tokens",
@@ -177,7 +178,10 @@ defmodule Laravex.Auth.ResetPasswordNotification do
 
   def to_mail(user, token) when is_binary(token) do
     base = Laravex.Config.Repository.get("app.url", "http://localhost")
-    url = String.trim_trailing(to_string(base), "/") <> "/reset-password/#{token}?email=" <> URI.encode_www_form(user.email)
+
+    url =
+      String.trim_trailing(to_string(base), "/") <>
+        "/reset-password/#{token}?email=" <> URI.encode_www_form(user.email)
 
     %{
       to: user.email,

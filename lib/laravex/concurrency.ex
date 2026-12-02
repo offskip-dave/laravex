@@ -13,7 +13,11 @@ defmodule Laravex.Concurrency do
     timeout = Keyword.get(opts, :timeout, 30_000)
 
     tasks
-    |> Task.async_stream(fn fun -> fun.() end, max_concurrency: max, timeout: timeout, ordered: true)
+    |> Task.async_stream(fn fun -> fun.() end,
+      max_concurrency: max,
+      timeout: timeout,
+      ordered: true
+    )
     |> Enum.map(fn
       {:ok, value} -> value
       {:exit, reason} -> raise "Concurrency task failed: #{inspect(reason)}"

@@ -130,7 +130,8 @@ defmodule Laravex.Database.Query do
   end
 
   @doc "RIGHT JOIN `table` ON `left` `op` `right`."
-  def right_join(%__MODULE__{} = q, table, left, right), do: right_join(q, table, left, "=", right)
+  def right_join(%__MODULE__{} = q, table, left, right),
+    do: right_join(q, table, left, "=", right)
 
   def right_join(%__MODULE__{} = q, table, left, op, right) when is_binary(op) do
     %{q | joins: q.joins ++ [{:right, to_string(table), to_string(left), op, to_string(right)}]}
@@ -175,7 +176,11 @@ defmodule Laravex.Database.Query do
   end
 
   def or_where(%__MODULE__{} = q, column, op, value) do
-    %{q | wheres: q.wheres ++ [{:or, "#{column} #{op} ?", value}], bindings: q.bindings ++ [value]}
+    %{
+      q
+      | wheres: q.wheres ++ [{:or, "#{column} #{op} ?", value}],
+        bindings: q.bindings ++ [value]
+    }
   end
 
   def where_null(%__MODULE__{} = q, column) do
@@ -199,7 +204,11 @@ defmodule Laravex.Database.Query do
     sub = fun.(%__MODULE__{table: q.table, columns: ["1"]})
     {clause, bindings} = to_where_sql(sub)
     cols = Enum.join(sub.columns || ["1"], ", ")
-    sql = "EXISTS (SELECT #{cols} FROM #{sub.table}" <> if(clause == "", do: "", else: " WHERE " <> clause) <> ")"
+
+    sql =
+      "EXISTS (SELECT #{cols} FROM #{sub.table}" <>
+        if(clause == "", do: "", else: " WHERE " <> clause) <> ")"
+
     %{q | wheres: q.wheres ++ [{sql, :raw}], bindings: q.bindings ++ bindings}
   end
 
@@ -207,7 +216,11 @@ defmodule Laravex.Database.Query do
     sub = fun.(%__MODULE__{table: q.table, columns: ["1"]})
     {clause, bindings} = to_where_sql(sub)
     cols = Enum.join(sub.columns || ["1"], ", ")
-    sql = "EXISTS (SELECT #{cols} FROM #{sub.table}" <> if(clause == "", do: "", else: " WHERE " <> clause) <> ")"
+
+    sql =
+      "EXISTS (SELECT #{cols} FROM #{sub.table}" <>
+        if(clause == "", do: "", else: " WHERE " <> clause) <> ")"
+
     %{q | wheres: q.wheres ++ [{:or, sql, :raw}], bindings: q.bindings ++ bindings}
   end
 
@@ -390,13 +403,19 @@ defmodule Laravex.Database.Query do
 
   defp normalize_sql_date(%Date{} = d), do: Date.to_iso8601(d)
   defp normalize_sql_date(%DateTime{} = dt), do: DateTime.to_date(dt) |> Date.to_iso8601()
-  defp normalize_sql_date(%NaiveDateTime{} = ndt), do: NaiveDateTime.to_date(ndt) |> Date.to_iso8601()
+
+  defp normalize_sql_date(%NaiveDateTime{} = ndt),
+    do: NaiveDateTime.to_date(ndt) |> Date.to_iso8601()
+
   defp normalize_sql_date(v) when is_binary(v), do: String.slice(v, 0, 10)
   defp normalize_sql_date(v), do: to_string(v)
 
   defp normalize_sql_time(%Time{} = t), do: Time.to_iso8601(t) |> String.slice(0, 8)
   defp normalize_sql_time(%DateTime{} = dt), do: DateTime.to_time(dt) |> normalize_sql_time()
-  defp normalize_sql_time(%NaiveDateTime{} = ndt), do: NaiveDateTime.to_time(ndt) |> normalize_sql_time()
+
+  defp normalize_sql_time(%NaiveDateTime{} = ndt),
+    do: NaiveDateTime.to_time(ndt) |> normalize_sql_time()
+
   defp normalize_sql_time(v) when is_binary(v) do
     cond do
       String.contains?(v, "T") -> v |> String.split("T") |> List.last() |> String.slice(0, 8)
@@ -404,6 +423,7 @@ defmodule Laravex.Database.Query do
       true -> String.slice(v, 0, 8)
     end
   end
+
   defp normalize_sql_time(v), do: to_string(v)
 
   def where_column(%__MODULE__{} = q, first, second), do: where_column(q, first, "=", second)
@@ -412,7 +432,8 @@ defmodule Laravex.Database.Query do
     %{q | wheres: q.wheres ++ [{"#{first} #{op} #{second}", :skip}]}
   end
 
-  def or_where_column(%__MODULE__{} = q, first, second), do: or_where_column(q, first, "=", second)
+  def or_where_column(%__MODULE__{} = q, first, second),
+    do: or_where_column(q, first, "=", second)
 
   def or_where_column(%__MODULE__{} = q, first, op, second) when is_binary(op) do
     %{q | wheres: q.wheres ++ [{:or, "#{first} #{op} #{second}", :skip}]}
@@ -580,7 +601,7 @@ defmodule Laravex.Database.Query do
 
   def insert(table, attrs) when is_binary(table) and is_map(attrs) do
     cols = Map.keys(attrs) |> Enum.map(&to_string/1)
-    vals = Enum.map(cols, &Map.get(attrs, &1) || Map.get(attrs, String.to_atom(&1)))
+    vals = Enum.map(cols, &(Map.get(attrs, &1) || Map.get(attrs, String.to_atom(&1))))
     placeholders = Enum.map_join(cols, ", ", fn _ -> "?" end)
 
     rows =
@@ -604,7 +625,7 @@ defmodule Laravex.Database.Query do
   """
   def insert_or_ignore(table, attrs) when is_binary(table) and is_map(attrs) do
     cols = Map.keys(attrs) |> Enum.map(&to_string/1)
-    vals = Enum.map(cols, &Map.get(attrs, &1) || Map.get(attrs, String.to_atom(&1)))
+    vals = Enum.map(cols, &(Map.get(attrs, &1) || Map.get(attrs, String.to_atom(&1))))
     placeholders = Enum.map_join(cols, ", ", fn _ -> "?" end)
 
     Laravex.Database.Connection.execute(

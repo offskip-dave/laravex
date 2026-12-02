@@ -44,6 +44,7 @@ defmodule Laravex.Support.Collection do
   def map(%__MODULE__{items: items}, fun), do: new(Enum.map(items, fun))
   def filter(%__MODULE__{items: items}, fun), do: new(Enum.filter(items, fun))
   def reject(%__MODULE__{items: items}, fun), do: new(Enum.reject(items, fun))
+
   def each(%__MODULE__{items: items} = c, fun) do
     Enum.each(items, fun)
     c
@@ -51,7 +52,16 @@ defmodule Laravex.Support.Collection do
 
   def reduce(%__MODULE__{items: items}, acc, fun), do: Enum.reduce(items, acc, fun)
   def to_list(%__MODULE__{items: items}), do: items
-  def values(%__MODULE__{items: items}), do: new(Enum.map(items, fn {_k, v} -> v; v -> v end))
+
+  def values(%__MODULE__{items: items}),
+    do:
+      new(
+        Enum.map(items, fn
+          {_k, v} -> v
+          v -> v
+        end)
+      )
+
   def is_empty?(%__MODULE__{items: []}), do: true
   def is_empty?(%__MODULE__{}), do: false
   def is_not_empty?(c), do: not is_empty?(c)
@@ -152,7 +162,7 @@ defmodule Laravex.Support.Collection do
 
     Map.new(items, fn
       map when is_map(map) ->
-        {(Map.get(map, key_atom) || Map.get(map, key_str)), map}
+        {Map.get(map, key_atom) || Map.get(map, key_str), map}
 
       other ->
         {nil, other}
@@ -288,7 +298,9 @@ defmodule Laravex.Support.Collection do
       nil ->
         idx =
           cond do
-            is_integer(key) -> key
+            is_integer(key) ->
+              key
+
             match?({_, ""}, Integer.parse(key_str)) ->
               {n, _} = Integer.parse(key_str)
               n
@@ -401,11 +413,17 @@ defmodule Laravex.Support.Collection do
   def average(c, key), do: avg(c, key)
 
   def min(%__MODULE__{items: []}), do: nil
-  def min(%__MODULE__{items: items}), do: Enum.min(Enum.filter(items, &is_number/1), fn -> nil end)
+
+  def min(%__MODULE__{items: items}),
+    do: Enum.min(Enum.filter(items, &is_number/1), fn -> nil end)
+
   def min(%__MODULE__{} = c, key), do: c |> pluck(key) |> min()
 
   def max(%__MODULE__{items: []}), do: nil
-  def max(%__MODULE__{items: items}), do: Enum.max(Enum.filter(items, &is_number/1), fn -> nil end)
+
+  def max(%__MODULE__{items: items}),
+    do: Enum.max(Enum.filter(items, &is_number/1), fn -> nil end)
+
   def max(%__MODULE__{} = c, key), do: c |> pluck(key) |> max()
 
   def chunk(%__MODULE__{items: items}, size) when is_integer(size) and size > 0 do

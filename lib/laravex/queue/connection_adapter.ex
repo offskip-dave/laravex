@@ -27,4 +27,3 @@ defmodule Laravex.Queue.Resolver do
     end
   end
 end
-

@@ -121,7 +121,10 @@ defmodule Laravex.Http.UrlSigner do
 
   defp strip_signature(path) do
     uri = URI.parse(path)
-    query = (uri.query || "") |> URI.decode_query() |> Map.delete("signature") |> URI.encode_query()
+
+    query =
+      (uri.query || "") |> URI.decode_query() |> Map.delete("signature") |> URI.encode_query()
+
     path_only = uri.path || path
     if query == "", do: path_only, else: path_only <> "?" <> query
   end
@@ -135,7 +138,9 @@ defmodule Laravex.Http.UrlSigner do
 
   defp uri_query(path) do
     case URI.parse(path) do
-      %URI{query: q} when is_binary(q) -> q
+      %URI{query: q} when is_binary(q) ->
+        q
+
       _ ->
         case String.split(path, "?", parts: 2) do
           [_, q] -> q

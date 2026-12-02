@@ -54,6 +54,8 @@ defmodule Laravex.Process do
     end
   end
 
-  defp normalize(%{exit_code: _} = result), do: Map.put_new(result, :successful?, result.exit_code == 0)
+  defp normalize(%{exit_code: _} = result),
+    do: Map.put_new(result, :successful?, result.exit_code == 0)
+
   defp normalize(other) when is_map(other), do: other
 end

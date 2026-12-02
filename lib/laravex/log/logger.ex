@@ -4,7 +4,16 @@ defmodule Laravex.Log.Logger do
   filtering, placeholder replacement, and daily rotation.
   """
 
-  @levels %{debug: 0, info: 1, notice: 2, warning: 3, error: 4, critical: 5, alert: 6, emergency: 7}
+  @levels %{
+    debug: 0,
+    info: 1,
+    notice: 2,
+    warning: 3,
+    error: 4,
+    critical: 5,
+    alert: 6,
+    emergency: 7
+  }
 
   def log(level, message, meta \\ %{}) when is_atom(level) do
     channel = Laravex.Config.Repository.get("logging.default", "stack")

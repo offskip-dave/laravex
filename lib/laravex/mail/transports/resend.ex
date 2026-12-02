@@ -18,9 +18,14 @@ defmodule Laravex.Mail.Transports.Resend do
            json: payload,
            headers: [{"Authorization", "Bearer #{key}"}]
          ) do
-      {:ok, %{status: status}} when status in 200..299 -> :ok
-      {:ok, %{status: status, body: body}} -> raise "Resend send failed (#{status}): #{inspect(body)}"
-      {:error, reason} -> raise "Resend send error: #{inspect(reason)}"
+      {:ok, %{status: status}} when status in 200..299 ->
+        :ok
+
+      {:ok, %{status: status, body: body}} ->
+        raise "Resend send failed (#{status}): #{inspect(body)}"
+
+      {:error, reason} ->
+        raise "Resend send error: #{inspect(reason)}"
     end
   end
 end

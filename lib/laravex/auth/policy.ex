@@ -5,6 +5,7 @@ defmodule Laravex.Auth.Policy do
   """
 
   def policy_for(%{__struct__: mod}), do: policy_for(mod)
+
   def policy_for(mod) when is_atom(mod) do
     name = mod |> Module.split() |> List.last()
     Module.concat([App.Policies, name <> "Policy"])

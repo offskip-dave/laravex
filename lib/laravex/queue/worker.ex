@@ -135,7 +135,7 @@ defmodule Laravex.Queue.Worker do
         try do
           run_job(mod, args)
         rescue
-          e -> Laravex.Log.Logger.error("Deferred job failed: #{Exception.message(e)}")
+          e -> Laravex.Queue.report_exception(e, mod)
         end
 
       _ ->
@@ -172,10 +172,23 @@ defmodule Laravex.Queue.Worker do
         :ok
 
       [] ->
-        if once, do: :ok, else: (Process.sleep(1000); do_work(false))
+        if once,
+          do: :ok,
+          else:
+            (
+              Process.sleep(1000)
+              do_work(false)
+            )
     end
   rescue
-    _ -> if once, do: :ok, else: (Process.sleep(1000); do_work(false))
+    _ ->
+      if once,
+        do: :ok,
+        else:
+          (
+            Process.sleep(1000)
+            do_work(false)
+          )
   end
 
   defp process(%{"id" => id, "payload" => payload} = job) do
@@ -200,11 +213,17 @@ defmodule Laravex.Queue.Worker do
     try do
       job_mod = resolve_job_module(data["job"])
       args = decode_args(data["args"] || [])
-      Process.put(:laravex_job_created_at, parse_int(Map.get(job, "created_at"), System.system_time(:second)))
+
+      Process.put(
+        :laravex_job_created_at,
+        parse_int(Map.get(job, "created_at"), System.system_time(:second))
+      )
 
       case run_job(job_mod, args) do
         {:skipped, :duplicate} ->
-          Laravex.Database.Connection.execute("UPDATE jobs SET reserved_at = NULL WHERE id = ?", [id])
+          Laravex.Database.Connection.execute("UPDATE jobs SET reserved_at = NULL WHERE id = ?", [
+            id
+          ])
 
         {:skipped, :retry_until} ->
           Laravex.Database.Connection.execute("DELETE FROM jobs WHERE id = ?", [id])
@@ -222,6 +241,8 @@ defmodule Laravex.Queue.Worker do
       end
     rescue
       e ->
+        job_mod = resolve_job_module_safe(data["job"])
+        Laravex.Queue.report_exception(e, job_mod)
         Laravex.Observability.record_job(Map.get(data, "job"), {:error, Exception.message(e)})
         fail(job, data, attempts, e)
     after
@@ -509,7 +530,9 @@ defmodule Laravex.Queue.Worker do
   end
 
   defp coerce_unix(%DateTime{} = dt), do: DateTime.to_unix(dt)
-  defp coerce_unix(%NaiveDateTime{} = ndt), do: NaiveDateTime.diff(ndt, ~N[1970-01-01 00:00:00], :second)
+
+  defp coerce_unix(%NaiveDateTime{} = ndt),
+    do: NaiveDateTime.diff(ndt, ~N[1970-01-01 00:00:00], :second)
 
   defp coerce_unix(n) when is_integer(n), do: n
 

@@ -146,8 +146,7 @@ defmodule Laravex.Mail.Mailer do
           reply_to: if(function_exported?(mod, :reply_to, 0), do: mod.reply_to(), else: nil),
           attachments:
             if(function_exported?(mod, :attachments, 0), do: mod.attachments(), else: []),
-          markdown:
-            if(function_exported?(mod, :markdown, 0), do: mod.markdown(), else: nil)
+          markdown: if(function_exported?(mod, :markdown, 0), do: mod.markdown(), else: nil)
         }
       end
 
@@ -155,6 +154,7 @@ defmodule Laravex.Mail.Mailer do
   end
 
   defp normalize_attachments(nil), do: []
+
   defp normalize_attachments(list) when is_list(list) do
     Enum.map(list, fn
       %{path: path} = att when is_binary(path) ->
@@ -185,7 +185,12 @@ defmodule Laravex.Mail.Mailer do
 
           true ->
             path = Map.get(other, :path) || Map.get(other, "path")
-            %{path: path, name: Map.get(other, :name) || Map.get(other, "name"), mime: Map.get(other, :mime)}
+
+            %{
+              path: path,
+              name: Map.get(other, :name) || Map.get(other, "name"),
+              mime: Map.get(other, :mime)
+            }
         end
 
       _ ->
@@ -220,6 +225,7 @@ defmodule Laravex.Mail.Mailer do
 
   defp render_body(%{view: view, data: data}) when is_binary(view) do
     base = Laravex.Foundation.Application.base_path()
+
     path =
       [
         Path.join([base, "resources", "views", "#{view}.blade.php"]),

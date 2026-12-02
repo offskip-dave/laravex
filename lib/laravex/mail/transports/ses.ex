@@ -24,10 +24,18 @@ defmodule Laravex.Mail.Transports.Ses do
     headers = [{~c"content-type", ~c"application/x-www-form-urlencoded"}]
     signed = Laravex.Support.Aws.sign_headers(:post, url, "ses", headers, form)
 
-    case Req.post(url, body: form, headers: Enum.map(signed, fn {k, v} -> {to_string(k), to_string(v)} end)) do
-      {:ok, %{status: status}} when status in 200..299 -> :ok
-      {:ok, %{status: status, body: resp}} -> raise "SES send failed (#{status}): #{inspect(resp)}"
-      {:error, reason} -> raise "SES send error: #{inspect(reason)}"
+    case Req.post(url,
+           body: form,
+           headers: Enum.map(signed, fn {k, v} -> {to_string(k), to_string(v)} end)
+         ) do
+      {:ok, %{status: status}} when status in 200..299 ->
+        :ok
+
+      {:ok, %{status: status, body: resp}} ->
+        raise "SES send failed (#{status}): #{inspect(resp)}"
+
+      {:error, reason} ->
+        raise "SES send error: #{inspect(reason)}"
     end
   end
 end

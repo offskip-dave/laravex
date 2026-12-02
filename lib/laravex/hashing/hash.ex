@@ -6,7 +6,10 @@ defmodule Laravex.Hashing.Hash do
     iterations = iterations()
     hash = :crypto.pbkdf2_hmac(:sha256, value, salt, iterations, 32)
 
-    "pbkdf2:" <> Integer.to_string(iterations) <> ":" <> Base.encode16(salt, case: :lower) <>
+    "pbkdf2:" <>
+      Integer.to_string(iterations) <>
+      ":" <>
+      Base.encode16(salt, case: :lower) <>
       ":" <> Base.encode16(hash, case: :lower)
   end
 

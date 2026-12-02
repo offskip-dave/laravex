@@ -79,7 +79,9 @@ defmodule Laravex.Support.RedisPool do
 
   defp tls?(opts, cfg) do
     cond do
-      Keyword.has_key?(opts, :tls) -> Keyword.get(opts, :tls) in [true, "true", "1"]
+      Keyword.has_key?(opts, :tls) ->
+        Keyword.get(opts, :tls) in [true, "true", "1"]
+
       true ->
         scheme = to_string(Map.get(cfg, :scheme) || System.get_env("REDIS_TLS") || "false")
         scheme in ["true", "1", "tls", "rediss"]

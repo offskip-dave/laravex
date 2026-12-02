@@ -410,7 +410,9 @@ defmodule Laravex.Auth.Token do
     hash = hash_token(plain)
     now = DateTime.utc_now() |> DateTime.to_iso8601()
     abilities = normalize_abilities(abilities)
-    expires_at = normalize_expires(Keyword.get(opts, :expires_at) || Keyword.get(opts, :expires_in))
+
+    expires_at =
+      normalize_expires(Keyword.get(opts, :expires_at) || Keyword.get(opts, :expires_in))
 
     meta = %{user_id: user.id, name: name, abilities: abilities, expires_at: expires_at}
     :ets.insert(@table, {hash, meta})
@@ -465,8 +467,16 @@ defmodule Laravex.Auth.Token do
           touch_last_used(hash)
 
           case model.find(id) do
-            nil -> nil
-            user -> %{user: user, abilities: abilities || ["*"], token: hash, expires_at: Map.get(meta, :expires_at)}
+            nil ->
+              nil
+
+            user ->
+              %{
+                user: user,
+                abilities: abilities || ["*"],
+                token: hash,
+                expires_at: Map.get(meta, :expires_at)
+              }
           end
         end
     end
@@ -474,11 +484,13 @@ defmodule Laravex.Auth.Token do
 
   def revoke(plain_or_hash) when is_binary(plain_or_hash) do
     ensure()
-    hash = if String.length(plain_or_hash) == 64 and Regex.match?(~r/^[a-f0-9]+$/, plain_or_hash) do
-      plain_or_hash
-    else
-      hash_token(plain_or_hash)
-    end
+
+    hash =
+      if String.length(plain_or_hash) == 64 and Regex.match?(~r/^[a-f0-9]+$/, plain_or_hash) do
+        plain_or_hash
+      else
+        hash_token(plain_or_hash)
+      end
 
     revoke_hash(hash)
     :ok
@@ -555,7 +567,9 @@ defmodule Laravex.Auth.Token do
     if :ets.whereis(@table) != :undefined, do: :ets.delete(@table, hash)
 
     if table_ready?() do
-      Laravex.Database.Connection.execute("DELETE FROM personal_access_tokens WHERE token = ?", [hash])
+      Laravex.Database.Connection.execute("DELETE FROM personal_access_tokens WHERE token = ?", [
+        hash
+      ])
     end
 
     :ok
@@ -578,9 +592,11 @@ defmodule Laravex.Auth.Token do
 
   defp normalize_expires(nil), do: nil
   defp normalize_expires(%DateTime{} = dt), do: DateTime.to_iso8601(dt)
+
   defp normalize_expires(seconds) when is_integer(seconds) and seconds > 0 do
     DateTime.utc_now() |> DateTime.add(seconds, :second) |> DateTime.to_iso8601()
   end
+
   defp normalize_expires(iso) when is_binary(iso), do: iso
   defp normalize_expires(_), do: nil
 
@@ -613,6 +629,7 @@ defmodule Laravex.Auth.Token do
 
   defp decode_abilities(nil), do: ["*"]
   defp decode_abilities("*"), do: ["*"]
+
   defp decode_abilities(json) when is_binary(json) do
     case Laravex.Support.JSON.decode(json) do
       {:ok, list} when is_list(list) -> Enum.map(list, &to_string/1)

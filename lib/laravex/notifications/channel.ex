@@ -59,7 +59,11 @@ defmodule Laravex.Notifications.Notifier do
     end)
 
     if Application.get_env(:laravex, :notification_fake, false) do
-      :ets.insert(@table, {:notification, %{notifiable: notifiable, notification: notification_mod, payload: payload}})
+      :ets.insert(
+        @table,
+        {:notification,
+         %{notifiable: notifiable, notification: notification_mod, payload: payload}}
+      )
     end
 
     :ok
@@ -92,7 +96,9 @@ defmodule Laravex.Notifications.Notifier do
           mod.to_mail(notifiable, payload)
 
         function_exported?(mod, :to_mail, 1) ->
-          if is_nil(payload), do: mod.to_mail(notifiable), else: mod.to_mail({notifiable, payload})
+          if is_nil(payload),
+            do: mod.to_mail(notifiable),
+            else: mod.to_mail({notifiable, payload})
 
         true ->
           nil

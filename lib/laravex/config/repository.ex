@@ -57,9 +57,9 @@ defmodule Laravex.Config.Repository do
       end
 
     files =
-      (@default_configs
-       |> Enum.map(&"#{&1}.exs")
-       |> Kernel.++(files))
+      @default_configs
+      |> Enum.map(&"#{&1}.exs")
+      |> Kernel.++(files)
       |> Enum.uniq()
 
     Enum.reduce(files, %{}, fn file, acc ->

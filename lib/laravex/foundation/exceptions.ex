@@ -98,7 +98,9 @@ defmodule Laravex.Foundation.Exceptions do
 
   defp render_validation_failed(exceptions, request, errors) do
     if should_json?(exceptions, request) do
-      resp = Laravex.Http.Response.json(%{message: "The given data was invalid.", errors: errors}, 422)
+      resp =
+        Laravex.Http.Response.json(%{message: "The given data was invalid.", errors: errors}, 422)
+
       Laravex.Http.Kernel.persist_session(request, resp)
     else
       back =

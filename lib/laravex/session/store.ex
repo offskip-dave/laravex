@@ -267,6 +267,7 @@ defmodule Laravex.Session.Store do
   end
 
   defp to_int(n) when is_integer(n), do: n
+
   defp to_int(n) when is_binary(n) do
     case Integer.parse(n) do
       {i, _} -> i

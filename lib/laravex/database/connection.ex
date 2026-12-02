@@ -48,6 +48,32 @@ defmodule Laravex.Database.Connection do
     without_affecting_stickiness(fn -> fun.(__MODULE__) end)
   end
 
+  @doc """
+  Run `fun` using the read connection even when sticky writes occurred
+  (Laravel `Connection::usingReadPdo`).
+  """
+  def using_read_pdo(fun) when is_function(fun, 0) do
+    prev = Process.get(@modified_key)
+
+    try do
+      Process.put(@modified_key, false)
+      fun.()
+    after
+      if is_nil(prev) do
+        # Preserve modifications made inside the callback.
+        unless Process.get(@modified_key, false) do
+          Process.delete(@modified_key)
+        end
+      else
+        Process.put(@modified_key, prev or Process.get(@modified_key, false))
+      end
+    end
+  end
+
+  def using_read_pdo(fun) when is_function(fun, 1) do
+    using_read_pdo(fn -> fun.(__MODULE__) end)
+  end
+
   def config(name \\ nil) do
     name = Laravex.Database.Resolver.normalize_name(name || current_name())
 

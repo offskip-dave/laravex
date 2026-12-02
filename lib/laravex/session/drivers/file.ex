@@ -38,7 +38,9 @@ defmodule Laravex.Session.Drivers.File do
     path = Path.join(session_files_dir(), sid)
 
     if File.exists?(path) do
-      mtime = File.stat!(path).mtime |> NaiveDateTime.from_erl!() |> DateTime.from_naive!("Etc/UTC")
+      mtime =
+        File.stat!(path).mtime |> NaiveDateTime.from_erl!() |> DateTime.from_naive!("Etc/UTC")
+
       age = DateTime.diff(DateTime.utc_now(), mtime, :second)
 
       if age > lifetime_seconds() do

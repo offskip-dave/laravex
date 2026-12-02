@@ -49,31 +49,52 @@ defmodule Laravex.Routing.Router do
 
     if :create in only,
       do:
-        get(base <> "/create", &controller_call(controller, :create, &1), [
-          name: "#{name}.create"
-        ] ++ mw)
+        get(
+          base <> "/create",
+          &controller_call(controller, :create, &1),
+          [
+            name: "#{name}.create"
+          ] ++ mw
+        )
 
     if :store in only,
       do: post(base, &controller_call(controller, :store, &1), [name: "#{name}.store"] ++ mw)
 
     if :show in only,
-      do: get(base <> "/{id}", &controller_call(controller, :show, &1), [name: "#{name}.show"] ++ mw)
+      do:
+        get(
+          base <> "/{id}",
+          &controller_call(controller, :show, &1),
+          [name: "#{name}.show"] ++ mw
+        )
 
     if :edit in only,
       do:
-        get(base <> "/{id}/edit", &controller_call(controller, :edit, &1), [
-          name: "#{name}.edit"
-        ] ++ mw)
+        get(
+          base <> "/{id}/edit",
+          &controller_call(controller, :edit, &1),
+          [
+            name: "#{name}.edit"
+          ] ++ mw
+        )
 
     if :update in only,
       do:
-        put(base <> "/{id}", &controller_call(controller, :update, &1), [name: "#{name}.update"] ++ mw)
+        put(
+          base <> "/{id}",
+          &controller_call(controller, :update, &1),
+          [name: "#{name}.update"] ++ mw
+        )
 
     if :destroy in only,
       do:
-        delete(base <> "/{id}", &controller_call(controller, :destroy, &1), [
-          name: "#{name}.destroy"
-        ] ++ mw)
+        delete(
+          base <> "/{id}",
+          &controller_call(controller, :destroy, &1),
+          [
+            name: "#{name}.destroy"
+          ] ++ mw
+        )
 
     :ok
   end

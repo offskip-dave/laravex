@@ -191,7 +191,10 @@ defmodule Laravex.Http.Middleware.TrustProxies do
       host = Laravex.Http.Request.header(request, "x-forwarded-host")
 
       if ip, do: Process.put(:laravex_client_ip, ip)
-      if proto, do: Process.put(:laravex_client_secure, String.downcase(to_string(proto)) == "https")
+
+      if proto,
+        do: Process.put(:laravex_client_secure, String.downcase(to_string(proto)) == "https")
+
       if host, do: Process.put(:laravex_client_host, host)
     end
 
@@ -199,30 +202,43 @@ defmodule Laravex.Http.Middleware.TrustProxies do
   end
 
   defp trusted?(request) do
-    case trusted_proxies() do
-      :all ->
-        true
+    peer = request.peer || Process.get(:laravex_peer)
 
+    case trusted_proxies(peer) do
       [] ->
         false
 
       list ->
-        peer = request.peer || Process.get(:laravex_peer)
         is_binary(peer) and Enum.any?(list, &match_proxy?(&1, peer))
     end
   end
 
-  defp trusted_proxies do
+  defp trusted_proxies(peer) do
+    raw = Laravex.Config.Repository.get("app.trusted_proxies")
+
     raw =
-      Laravex.Config.Repository.get("app.trusted_proxies") ||
+      if is_nil(raw) or raw == "" or raw == false do
         Laravex.Env.get("TRUSTED_PROXIES", nil)
+      else
+        raw
+      end
 
     cond do
-      is_nil(raw) or raw == "" or raw == false -> []
-      raw in ["*", true, "true"] -> :all
-      is_binary(raw) -> String.split(raw, ",", trim: true)
-      is_list(raw) -> Enum.map(raw, &to_string/1)
-      true -> []
+      is_nil(raw) or raw == "" or raw == false ->
+        []
+
+      # Wildcard trusts only the calling peer — not 0.0.0.0/0 (#62702).
+      raw in ["*", "**", true, "true"] ->
+        if is_binary(peer) and peer != "", do: [peer], else: []
+
+      is_binary(raw) ->
+        String.split(raw, ",", trim: true)
+
+      is_list(raw) ->
+        Enum.map(raw, &to_string/1)
+
+      true ->
+        []
     end
   end
 
@@ -360,6 +376,7 @@ defmodule Laravex.Http.Middleware.HandleCors do
   end
 
   defp resolve_origin(_origin, ["*"]), do: "*"
+
   defp resolve_origin(origin, allowed) when is_binary(origin) do
     if origin in allowed, do: origin, else: List.first(allowed) || "*"
   end

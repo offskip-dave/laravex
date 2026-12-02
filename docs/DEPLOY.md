@@ -7,6 +7,12 @@ Laravex defaults to **zero-Hex drivers** (CLI DB, RESP `:gen_tcp`, SMTP, S3 `:ht
 - **Development:** `./artisan serve` (built-in listener, Laravel-style DX).
 - **Production:** run the release behind **Bandit** or another Elixir HTTP server, terminated by nginx/Caddy/Traefik (TLS, HTTP/2, rate limits). `./artisan serve` is not intended for production traffic volumes.
 - Terminate TLS at the reverse proxy; forward `X-Forwarded-*` headers and keep `TrustProxies` enabled in `bootstrap/app.ex`.
+- `TRUSTED_PROXIES`: comma-separated proxy IPs/CIDRs, or `*` / `**` to trust **only the calling peer** (not every address). Prefer explicit proxy IPs in production.
+- `TRUSTED_HOSTS`: optional host allow-list for `TrustHosts`.
+
+## Encryption
+
+- Set `APP_KEY` (`./artisan key:generate`). Optional `APP_PREVIOUS_KEYS` (comma-separated) lets decrypt succeed during key rotation.
 
 ## Database
 
@@ -51,3 +57,5 @@ Default RESP over `:gen_tcp`. Set `REDIS_CLIENT=native` for Redix pools; `REDIS_
 4. Configure process supervisor (systemd, Fly, etc.) for the OTP application + reverse proxy
 5. Point health checks at `/up` or JSON `/health`
 6. For schedule/queue daemons: `./artisan schedule:work`, `./artisan queue:listen`
+7. Set `APP_KEY`; when rotating, keep the old key in `APP_PREVIOUS_KEYS` until sessions/cookies expire
+8. Set `TRUSTED_PROXIES` to your reverse-proxy IPs (avoid bare `*` unless the peer is always the proxy)

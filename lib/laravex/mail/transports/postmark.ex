@@ -4,7 +4,9 @@ defmodule Laravex.Mail.Transports.Postmark do
 
   @impl true
   def send(message) do
-    token = System.get_env("POSTMARK_TOKEN") || Laravex.Config.Repository.get("services.postmark.token")
+    token =
+      System.get_env("POSTMARK_TOKEN") || Laravex.Config.Repository.get("services.postmark.token")
+
     if is_nil(token) or token == "", do: raise("POSTMARK_TOKEN is required")
 
     payload = %{
@@ -18,9 +20,14 @@ defmodule Laravex.Mail.Transports.Postmark do
            json: payload,
            headers: [{"X-Postmark-Server-Token", token}, {"Accept", "application/json"}]
          ) do
-      {:ok, %{status: status}} when status in 200..299 -> :ok
-      {:ok, %{status: status, body: body}} -> raise "Postmark send failed (#{status}): #{inspect(body)}"
-      {:error, reason} -> raise "Postmark send error: #{inspect(reason)}"
+      {:ok, %{status: status}} when status in 200..299 ->
+        :ok
+
+      {:ok, %{status: status, body: body}} ->
+        raise "Postmark send failed (#{status}): #{inspect(body)}"
+
+      {:error, reason} ->
+        raise "Postmark send error: #{inspect(reason)}"
     end
   end
 end

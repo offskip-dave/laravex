@@ -122,33 +122,86 @@ defmodule Laravex.Database.Migrator do
     Laravex.Database.Schema.create(name, fn t ->
       Enum.reduce(columns, t, fn col, bp ->
         case col do
-          {:id, :bigserial, _} -> Laravex.Database.Blueprint.id(bp)
-          {:string, n} -> Laravex.Database.Blueprint.string(bp, n)
-          {:string, n, opts} -> Laravex.Database.Blueprint.string(bp, n, opts)
-          {:timestamp, n, opts} -> Laravex.Database.Blueprint.timestamp(bp, n, opts)
-          {:remember_token, true} -> Laravex.Database.Blueprint.remember_token(bp)
-          {:timestamps, true} -> Laravex.Database.Blueprint.timestamps(bp)
-          {:soft_deletes, true} -> Laravex.Database.Blueprint.soft_deletes(bp)
-          {:soft_deletes, col} when is_binary(col) -> Laravex.Database.Blueprint.soft_deletes(bp, col)
-          {:morphs, name} -> Laravex.Database.Blueprint.morphs(bp, name)
-          {:morphs, name, opts} -> Laravex.Database.Blueprint.morphs(bp, name, opts)
-          {:nullable_morphs, name} -> Laravex.Database.Blueprint.nullable_morphs(bp, name)
-          {:uuid_morphs, name} -> Laravex.Database.Blueprint.uuid_morphs(bp, name)
-          {:foreign_id, n, opts} -> Laravex.Database.Blueprint.foreign_id(bp, n, opts)
-          {:text, n} -> Laravex.Database.Blueprint.text(bp, n)
-          {:text, n, opts} -> Laravex.Database.Blueprint.text(bp, n, opts)
-          {:long_text, n} -> Laravex.Database.Blueprint.long_text(bp, n)
-          {:long_text, n, opts} -> Laravex.Database.Blueprint.long_text(bp, n, opts)
-          {:medium_text, n} -> Laravex.Database.Blueprint.medium_text(bp, n)
-          {:medium_text, n, opts} -> Laravex.Database.Blueprint.medium_text(bp, n, opts)
-          {:integer, n} -> Laravex.Database.Blueprint.integer(bp, n)
-          {:integer, n, opts} -> Laravex.Database.Blueprint.integer(bp, n, opts)
-          {:big_integer, n, opts} -> Laravex.Database.Blueprint.big_integer(bp, n, opts)
-          {:unsigned_integer, n} -> Laravex.Database.Blueprint.unsigned_integer(bp, n)
-          {:unsigned_integer, n, opts} -> Laravex.Database.Blueprint.unsigned_integer(bp, n, opts)
-          {:unsigned_small_integer, n} -> Laravex.Database.Blueprint.unsigned_small_integer(bp, n)
-          {:timestamp, n} -> Laravex.Database.Blueprint.timestamp(bp, n)
-          _ -> bp
+          {:id, :bigserial, _} ->
+            Laravex.Database.Blueprint.id(bp)
+
+          {:string, n} ->
+            Laravex.Database.Blueprint.string(bp, n)
+
+          {:string, n, opts} ->
+            Laravex.Database.Blueprint.string(bp, n, opts)
+
+          {:timestamp, n, opts} ->
+            Laravex.Database.Blueprint.timestamp(bp, n, opts)
+
+          {:remember_token, true} ->
+            Laravex.Database.Blueprint.remember_token(bp)
+
+          {:timestamps, true} ->
+            Laravex.Database.Blueprint.timestamps(bp)
+
+          {:soft_deletes, true} ->
+            Laravex.Database.Blueprint.soft_deletes(bp)
+
+          {:soft_deletes, col} when is_binary(col) ->
+            Laravex.Database.Blueprint.soft_deletes(bp, col)
+
+          {:morphs, name} ->
+            Laravex.Database.Blueprint.morphs(bp, name)
+
+          {:morphs, name, opts} ->
+            Laravex.Database.Blueprint.morphs(bp, name, opts)
+
+          {:nullable_morphs, name} ->
+            Laravex.Database.Blueprint.nullable_morphs(bp, name)
+
+          {:uuid_morphs, name} ->
+            Laravex.Database.Blueprint.uuid_morphs(bp, name)
+
+          {:foreign_id, n, opts} ->
+            Laravex.Database.Blueprint.foreign_id(bp, n, opts)
+
+          {:text, n} ->
+            Laravex.Database.Blueprint.text(bp, n)
+
+          {:text, n, opts} ->
+            Laravex.Database.Blueprint.text(bp, n, opts)
+
+          {:long_text, n} ->
+            Laravex.Database.Blueprint.long_text(bp, n)
+
+          {:long_text, n, opts} ->
+            Laravex.Database.Blueprint.long_text(bp, n, opts)
+
+          {:medium_text, n} ->
+            Laravex.Database.Blueprint.medium_text(bp, n)
+
+          {:medium_text, n, opts} ->
+            Laravex.Database.Blueprint.medium_text(bp, n, opts)
+
+          {:integer, n} ->
+            Laravex.Database.Blueprint.integer(bp, n)
+
+          {:integer, n, opts} ->
+            Laravex.Database.Blueprint.integer(bp, n, opts)
+
+          {:big_integer, n, opts} ->
+            Laravex.Database.Blueprint.big_integer(bp, n, opts)
+
+          {:unsigned_integer, n} ->
+            Laravex.Database.Blueprint.unsigned_integer(bp, n)
+
+          {:unsigned_integer, n, opts} ->
+            Laravex.Database.Blueprint.unsigned_integer(bp, n, opts)
+
+          {:unsigned_small_integer, n} ->
+            Laravex.Database.Blueprint.unsigned_small_integer(bp, n)
+
+          {:timestamp, n} ->
+            Laravex.Database.Blueprint.timestamp(bp, n)
+
+          _ ->
+            bp
         end
       end)
     end)

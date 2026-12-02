@@ -83,6 +83,7 @@ defmodule Laravex.Filesystem.Storage do
 
   def size(path, disk \\ nil) do
     d = disk(disk)
+
     case File.stat(Path.join(d.root, path)) do
       {:ok, %{size: size}} -> size
       _ -> 0
@@ -113,6 +114,7 @@ defmodule Laravex.Filesystem.Storage do
     src = Path.join(d.root, from)
     dest = Path.join(d.root, to)
     File.mkdir_p!(Path.dirname(dest))
+
     case File.rename(src, dest) do
       :ok -> :ok
       {:error, reason} -> raise File.Error, reason: reason, action: "rename", path: src

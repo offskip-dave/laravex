@@ -5,6 +5,7 @@ defmodule Laravex.Database.Adapters.Native.SqlServer do
   @impl true
   def path do
     c = Laravex.Database.Connection.config()
+
     "#{Map.get(c, "host", "localhost")}:#{Map.get(c, "port", "1433")}/#{Map.get(c, "database", "laravex")}"
   end
 

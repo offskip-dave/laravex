@@ -24,7 +24,12 @@ defmodule Laravex.Bus do
 
   def dispatched, do: Enum.reverse(Process.get(@recorded_key, []))
 
-  def clear, do: (Process.put(@recorded_key, []); :ok)
+  def clear,
+    do:
+      (
+        Process.put(@recorded_key, [])
+        :ok
+      )
 
   def assert_dispatched(fun) when is_function(fun, 1) do
     Enum.any?(dispatched(), fun)
@@ -170,7 +175,8 @@ defmodule Laravex.Bus do
           Laravex.Queue.Worker.push(mod, [], batch_push_opts(opts, id))
 
         other ->
-          raise ArgumentError, "Bus.batch expects {JobMod, args} or JobMod, got: #{inspect(other)}"
+          raise ArgumentError,
+                "Bus.batch expects {JobMod, args} or JobMod, got: #{inspect(other)}"
       end)
     end
 
@@ -313,6 +319,7 @@ defmodule Laravex.Bus do
   end
 
   defp encode_mfa(nil), do: nil
+
   defp encode_mfa({mod, fun, args}) when is_atom(mod) and is_atom(fun) and is_list(args) do
     %{"mod" => Atom.to_string(mod), "fun" => Atom.to_string(fun), "args" => args}
   end
@@ -335,6 +342,7 @@ defmodule Laravex.Bus do
   defp invoke_mfa(_, _), do: :ok
 
   defp decode_options(nil), do: %{}
+
   defp decode_options(json) when is_binary(json) do
     case Laravex.Support.JSON.decode(json) do
       {:ok, map} when is_map(map) -> map
@@ -360,6 +368,7 @@ defmodule Laravex.Bus do
   end
 
   defp decode_failed_ids(nil), do: []
+
   defp decode_failed_ids(json) when is_binary(json) do
     case Laravex.Support.JSON.decode(json) do
       {:ok, list} when is_list(list) -> Enum.map(list, &to_string/1)

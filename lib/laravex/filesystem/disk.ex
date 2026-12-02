@@ -12,8 +12,12 @@ defmodule Laravex.Filesystem.Resolver do
     driver = to_string(Map.get(cfg, "driver") || Map.get(cfg, :driver) || "local")
 
     case driver do
-      "local" -> Laravex.Filesystem.Disks.Local
-      "s3" -> Laravex.Filesystem.Disks.S3
+      "local" ->
+        Laravex.Filesystem.Disks.Local
+
+      "s3" ->
+        Laravex.Filesystem.Disks.S3
+
       other ->
         raise ArgumentError,
               "Filesystem disk uses unsupported driver #{inspect(other)}. " <>

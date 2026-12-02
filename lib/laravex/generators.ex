@@ -99,7 +99,10 @@ defmodule Laravex.Generators do
 
   def wire_event_listener(event_name, listener_name) do
     path =
-      Path.join(Laravex.Foundation.Application.base_path(), "app/Providers/event_service_provider.ex")
+      Path.join(
+        Laravex.Foundation.Application.base_path(),
+        "app/Providers/event_service_provider.ex"
+      )
 
     contents = File.read!(path)
     event_mod = "App.Events.#{event_name}"
@@ -417,6 +420,7 @@ defmodule Laravex.Generators do
 
   def make_observer(name) do
     model = String.replace_suffix(name, "Observer", "")
+
     stub("Observers", name, """
     defmodule App.Observers.#{name} do
       @moduledoc "Eloquex observer for App.Models.#{model}."
@@ -529,7 +533,12 @@ defmodule Laravex.Generators do
 
   def stub(subdir, name, contents) do
     path =
-      Path.join([Laravex.Foundation.Application.base_path(), "app", subdir, Macro.underscore(name) <> ".ex"])
+      Path.join([
+        Laravex.Foundation.Application.base_path(),
+        "app",
+        subdir,
+        Macro.underscore(name) <> ".ex"
+      ])
 
     File.mkdir_p!(Path.dirname(path))
     File.write!(path, contents)

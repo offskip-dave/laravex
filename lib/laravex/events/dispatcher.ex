@@ -109,8 +109,7 @@ defmodule Laravex.Events.Dispatcher do
   end
 
   def handle_call({:fake, run_listeners?}, _from, state) do
-    {:reply, :ok,
-     %{state | fake: true, fake_run_listeners: run_listeners?, recorded: []}}
+    {:reply, :ok, %{state | fake: true, fake_run_listeners: run_listeners?, recorded: []}}
   end
 
   def handle_call(:dispatched, _from, state) do
@@ -137,7 +136,8 @@ defmodule Laravex.Events.Dispatcher do
   end
 
   defp queued_listener?(mod) do
-    Code.ensure_loaded?(mod) and function_exported?(mod, :should_queue?, 0) and mod.should_queue?()
+    Code.ensure_loaded?(mod) and function_exported?(mod, :should_queue?, 0) and
+      mod.should_queue?()
   end
 end
 

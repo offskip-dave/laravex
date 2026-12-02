@@ -166,7 +166,8 @@ defmodule Laravex.Http.Middleware.CheckTokenAbility do
         {:ok, request}
 
       true ->
-        {:halt, Laravex.Http.Response.json(%{message: "Invalid ability provided for token."}, 403)}
+        {:halt,
+         Laravex.Http.Response.json(%{message: "Invalid ability provided for token."}, 403)}
     end
   end
 end
@@ -187,7 +188,8 @@ defmodule Laravex.Http.Middleware.EnsureEmailIsVerified do
 
       true ->
         if Laravex.Http.Request.wants_json?(request) or Laravex.Http.Request.ajax?(request) do
-          {:halt, Laravex.Http.Response.json(%{message: "Your email address is not verified."}, 409)}
+          {:halt,
+           Laravex.Http.Response.json(%{message: "Your email address is not verified."}, 409)}
         else
           redirect = Keyword.get(opts, :redirect, "/email/verify")
           {:halt, Laravex.Http.Response.redirect(redirect)}
@@ -246,7 +248,11 @@ defmodule Laravex.Http.Middleware.RequirePasswordConfirmation do
           redirect = Keyword.get(opts, :redirect, "/confirm-password")
 
           request =
-            Laravex.Session.Store.put(request, "url.intended", Laravex.Http.Request.full_url(request))
+            Laravex.Session.Store.put(
+              request,
+              "url.intended",
+              Laravex.Http.Request.full_url(request)
+            )
 
           Process.put(:laravex_request, request)
 

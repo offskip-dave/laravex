@@ -53,7 +53,9 @@ defmodule Tests.Unit.ConfigAndDatabaseTest do
     Laravex.Events.Dispatcher.dispatch(:ping, %{ok: true})
     assert_receive {:pinged, %{ok: true}}
 
-    assert {:ok, _} = Laravex.Validation.validate(%{"email" => "a@b.c"}, %{"email" => "required|email"})
+    assert {:ok, _} =
+             Laravex.Validation.validate(%{"email" => "a@b.c"}, %{"email" => "required|email"})
+
     assert {:error, _} = Laravex.Validation.validate(%{}, %{"email" => "required"})
 
     assert Laravex.Translation.get("messages.welcome") == "Welcome to Laravex"

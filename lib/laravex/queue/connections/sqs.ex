@@ -15,14 +15,26 @@ defmodule Laravex.Queue.Connections.Sqs do
         |> Laravex.Support.JSON.encode!()
 
       queue_url = queue_url(opts)
-      body = URI.encode_query(%{"Action" => "SendMessage", "MessageBody" => payload, "Version" => "2012-11-05"})
+
+      body =
+        URI.encode_query(%{
+          "Action" => "SendMessage",
+          "MessageBody" => payload,
+          "Version" => "2012-11-05"
+        })
+
       headers = [{~c"content-type", ~c"application/x-www-form-urlencoded"}]
       signed = Laravex.Support.Aws.sign_headers(:post, queue_url, "sqs", headers, body)
 
       case Req.post(queue_url, body: body, headers: charlist_to_headers(signed)) do
-        {:ok, %{status: status}} when status in 200..299 -> :ok
-        {:ok, %{status: status, body: resp}} -> raise "SQS push failed (#{status}): #{inspect(resp)}"
-        {:error, reason} -> raise "SQS push error: #{inspect(reason)}"
+        {:ok, %{status: status}} when status in 200..299 ->
+          :ok
+
+        {:ok, %{status: status, body: resp}} ->
+          raise "SQS push failed (#{status}): #{inspect(resp)}"
+
+        {:error, reason} ->
+          raise "SQS push error: #{inspect(reason)}"
       end
     else
       Laravex.Queue.Worker.push_sync(job_mod, args, opts)

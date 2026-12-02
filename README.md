@@ -30,9 +30,11 @@ Laravex eases common tasks used in many web projects, such as:
 
 Drivers default to zero-Hex CLIs/TCP; set `DB_CLIENT=native` / `REDIS_CLIENT=native` (and similar) for pooled Hex clients. See [docs/DEPLOY.md](docs/DEPLOY.md).
 
+Laravex tracks **Laravel 13.x** APIs selectively — recent framework ports are summarized in [docs/FRAMEWORK.md](docs/FRAMEWORK.md); full contributor conventions live in [`AGENTS.md`](AGENTS.md).
+
 ## Learning Laravex
 
-The [project wiki](https://github.com/offskip-dave/laravex/wiki) is the documentation home — installation, the request lifecycle, Eloquex, Blade, Artisan, and more. Agent/contributor notes live in [`AGENTS.md`](AGENTS.md). Deployment notes are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
+The [project wiki](https://github.com/offskip-dave/laravex/wiki) is the documentation home — installation, the request lifecycle, Eloquex, Blade, Artisan, and more. Agent/contributor notes live in [`AGENTS.md`](AGENTS.md). Deployment notes are in [`docs/DEPLOY.md`](docs/DEPLOY.md); Laravel sync notes in [`docs/FRAMEWORK.md`](docs/FRAMEWORK.md).
 
 If you already know Laravel, start with [Directory Structure](https://github.com/offskip-dave/laravex/wiki/Directory-Structure) and [Limitations](https://github.com/offskip-dave/laravex/wiki/Limitations) so expectations stay honest.
 
@@ -81,7 +83,7 @@ Phoenix is the right default for most Elixir web apps. Laravex exists for a diff
 Port the Laravel 13 application skeleton plus a thin Illuminate-shaped runtime to Elixir — faithful layout and APIs, not a line-by-line clone of every package. Prefer extending `lib/laravex/` for framework behavior and `app/` for application code. Stay zero-Hex where possible (CLI DB adapters, RESP Redis, SMTP, S3 via `:httpc`).
 
 **Is it a drop-in Laravel replacement?**  
-No. APIs aim to feel familiar so Laravel muscle memory transfers, but this is Elixir: immutability, pattern matching, and OTP replace PHP’s request lifecycle and some Illuminate internals. Expect gaps; see the [Limitations](https://github.com/offskip-dave/laravex/wiki/Limitations) wiki page and `AGENTS.md`.
+No. APIs aim to feel familiar so Laravel muscle memory transfers, but this is Elixir: immutability, pattern matching, and OTP replace PHP’s request lifecycle and some Illuminate internals. Expect gaps; see [Limitations](https://github.com/offskip-dave/laravex/wiki/Limitations), [`AGENTS.md`](AGENTS.md), and [docs/FRAMEWORK.md](docs/FRAMEWORK.md).
 
 **Who is this for?**  
 Laravel developers curious about Elixir who don’t want to relearn an entire web stack on day one, and Elixir developers who prefer Laravel’s request/controller/resource style over Phoenix’s conventions.

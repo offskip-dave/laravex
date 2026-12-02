@@ -78,7 +78,8 @@ defmodule Laravex.Cache.Manager do
       :__missing__ ->
         store_flexible(key, fun.(), now, fresh, stale)
 
-      {value, fresh_until, stale_until} when is_integer(fresh_until) and is_integer(stale_until) ->
+      {value, fresh_until, stale_until}
+      when is_integer(fresh_until) and is_integer(stale_until) ->
         cond do
           now <= fresh_until ->
             value
@@ -172,7 +173,8 @@ defmodule Laravex.Cache.Manager do
   end
 
   @doc "Block until the lock is acquired or `seconds` elapses. Returns true/false."
-  def block(%{name: _, seconds: _} = lock, seconds \\ 5) when is_integer(seconds) and seconds >= 0 do
+  def block(%{name: _, seconds: _} = lock, seconds \\ 5)
+      when is_integer(seconds) and seconds >= 0 do
     deadline = System.monotonic_time(:millisecond) + seconds * 1000
     do_block(lock, deadline)
   end

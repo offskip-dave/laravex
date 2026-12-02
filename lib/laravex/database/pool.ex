@@ -33,8 +33,11 @@ defmodule Laravex.Database.Pool do
     name = Laravex.Database.Resolver.normalize_name(name)
 
     case GenServer.call(__MODULE__, {:ensure, name}, 30_000) do
-      :ok -> :ok
-      {:error, reason} -> raise "Failed to start native DB pool #{inspect(name)}: #{inspect(reason)}"
+      :ok ->
+        :ok
+
+      {:error, reason} ->
+        raise "Failed to start native DB pool #{inspect(name)}: #{inspect(reason)}"
     end
   end
 

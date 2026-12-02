@@ -47,7 +47,9 @@ defmodule Laravex.Cache.Stores.Memcached do
     host = System.get_env("MEMCACHED_HOST") || "127.0.0.1"
     port = String.to_integer(System.get_env("MEMCACHED_PORT") || "11211")
 
-    {:ok, pid} = Memcache.start_link(hostname: host, port: port, name: Laravex.Cache.MemcachedConn)
+    {:ok, pid} =
+      Memcache.start_link(hostname: host, port: port, name: Laravex.Cache.MemcachedConn)
+
     pid
   end
 

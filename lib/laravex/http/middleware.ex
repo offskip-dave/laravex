@@ -196,7 +196,8 @@ defmodule Laravex.Http.Middleware do
         {Laravex.Http.Middleware.ValidateSignature, []}
 
       "cache.headers" ->
-        {Laravex.Http.Middleware.SetCacheHeaders, Laravex.Http.Middleware.SetCacheHeaders.parse_arg(arg)}
+        {Laravex.Http.Middleware.SetCacheHeaders,
+         Laravex.Http.Middleware.SetCacheHeaders.parse_arg(arg)}
 
       "can" ->
         {ability, resource} =
@@ -230,7 +231,10 @@ defmodule Laravex.Http.Middleware do
             String.contains?(arg, ",") ->
               case String.split(arg, ",", parts: 2) do
                 [m, d] ->
-                  [max: String.to_integer(String.trim(m)), decay: String.to_integer(String.trim(d))]
+                  [
+                    max: String.to_integer(String.trim(m)),
+                    decay: String.to_integer(String.trim(d))
+                  ]
 
                 [m] ->
                   [max: String.to_integer(String.trim(m)), decay: 1]
@@ -250,7 +254,9 @@ defmodule Laravex.Http.Middleware do
     end
   end
 
-  defp apply_plug({plug, opts}, request) when is_atom(plug), do: plug.handle(request, List.wrap(opts) |> normalize_opts())
+  defp apply_plug({plug, opts}, request) when is_atom(plug),
+    do: plug.handle(request, List.wrap(opts) |> normalize_opts())
+
   defp apply_plug(plug, request) when is_atom(plug), do: plug.handle(request, [])
   defp apply_plug(plug, request) when is_function(plug, 1), do: plug.(request)
 
@@ -296,7 +302,10 @@ defmodule Laravex.Http.Middleware.EncryptCookies do
                 cookie
               else
                 sealed = Laravex.Encryption.Crypt.encrypt(value)
-                if attrs, do: "#{name}=#{URI.encode(sealed)};#{attrs}", else: "#{name}=#{URI.encode(sealed)}"
+
+                if attrs,
+                  do: "#{name}=#{URI.encode(sealed)};#{attrs}",
+                  else: "#{name}=#{URI.encode(sealed)}"
               end
 
             _ ->
@@ -422,7 +431,8 @@ defmodule Laravex.Http.Middleware.SubstituteBindings do
         Map.put(acc, key, model)
       end)
 
-    {:ok, %{request | params: params, route_params: Map.merge(request.route_params || %{}, bindings)}}
+    {:ok,
+     %{request | params: params, route_params: Map.merge(request.route_params || %{}, bindings)}}
   end
 
   defp resolve_binding(_key, value) when is_map(value), do: :skip

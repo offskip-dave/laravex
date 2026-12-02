@@ -43,8 +43,12 @@ defmodule Laravex.Cache.Stores.Redis do
 
     opts =
       case entry.expires do
-        nil -> opts
-        0 -> opts
+        nil ->
+          opts
+
+        0 ->
+          opts
+
         exp when is_integer(exp) ->
           ttl = max(exp - System.system_time(:second), 1)
           Keyword.put(opts, :ex, ttl)

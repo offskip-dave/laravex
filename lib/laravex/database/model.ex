@@ -53,7 +53,9 @@ defmodule Laravex.Database.Model do
       end
 
       def find(id, opts \\ []) do
-        case query(opts) |> Laravex.Database.Query.where("id", id) |> Laravex.Database.Query.first() do
+        case query(opts)
+             |> Laravex.Database.Query.where("id", id)
+             |> Laravex.Database.Query.first() do
           nil -> nil
           row -> from_row(row)
         end
@@ -81,7 +83,9 @@ defmodule Laravex.Database.Model do
       end
 
       def find_by_email(email) do
-        case query() |> Laravex.Database.Query.where("email", email) |> Laravex.Database.Query.first() do
+        case query()
+             |> Laravex.Database.Query.where("email", email)
+             |> Laravex.Database.Query.first() do
           nil -> nil
           row -> from_row(row)
         end
@@ -266,9 +270,14 @@ defmodule Laravex.Database.Model do
       end
 
       def chunk_by_id(size, fun, opts \\ []) when is_integer(size) and is_function(fun, 1) do
-        Laravex.Database.Query.chunk_by_id(query(), size, fn rows ->
-          fun.(Enum.map(rows, &from_row/1))
-        end, opts)
+        Laravex.Database.Query.chunk_by_id(
+          query(),
+          size,
+          fn rows ->
+            fun.(Enum.map(rows, &from_row/1))
+          end,
+          opts
+        )
       end
 
       def has_many(name, related, foreign_key \\ nil) do
@@ -294,7 +303,14 @@ defmodule Laravex.Database.Model do
         end
       end
 
-      def belongs_to_many(name, related, pivot \\ nil, foreign_pivot_key \\ nil, related_pivot_key_or_opts \\ nil, opts \\ []) do
+      def belongs_to_many(
+            name,
+            related,
+            pivot \\ nil,
+            foreign_pivot_key \\ nil,
+            related_pivot_key_or_opts \\ nil,
+            opts \\ []
+          ) do
         owner_base = Macro.underscore(__MODULE__ |> Module.split() |> List.last())
         related_base = Macro.underscore(related |> Module.split() |> List.last())
 
@@ -470,7 +486,14 @@ defmodule Laravex.Database.Model do
 
   def without_events?, do: truthy?(Process.get(:laravex_without_events))
 
-  def prevent_lazy_loading?, do: truthy?(Process.get(:laravex_prevent_lazy_loading, Application.get_env(:laravex, :prevent_lazy_loading, false)))
+  def prevent_lazy_loading?,
+    do:
+      truthy?(
+        Process.get(
+          :laravex_prevent_lazy_loading,
+          Application.get_env(:laravex, :prevent_lazy_loading, false)
+        )
+      )
 
   defp truthy?(v) when v in [false, nil, 0, "", "0"], do: false
   defp truthy?(_), do: true
@@ -998,13 +1021,31 @@ defmodule Laravex.Database.Model do
         batch_load_belongs_to(models, relation_name, related, fk, query_opts, default)
 
       {:belongs_to_many, _name, related, pivot, fk, rk, pivot_cols, _with_ts} ->
-        batch_load_belongs_to_many(models, relation_name, related, pivot, fk, rk, pivot_cols, query_opts)
+        batch_load_belongs_to_many(
+          models,
+          relation_name,
+          related,
+          pivot,
+          fk,
+          rk,
+          pivot_cols,
+          query_opts
+        )
 
       {:belongs_to_many, _name, related, pivot, fk, rk} ->
         batch_load_belongs_to_many(models, relation_name, related, pivot, fk, rk, [], query_opts)
 
       {:morph_many, _name, related, morph_name, morph_type} ->
-        batch_load_morph_many(models, owner_mod, relation_name, related, morph_name, morph_type, query_opts, constraint)
+        batch_load_morph_many(
+          models,
+          owner_mod,
+          relation_name,
+          related,
+          morph_name,
+          morph_type,
+          query_opts,
+          constraint
+        )
 
       {:morph_one, _name, related, morph_name, morph_type} ->
         models
@@ -1041,7 +1082,16 @@ defmodule Laravex.Database.Model do
         )
 
       {:has_many_through, _name, related, through, fk, sk} ->
-        batch_load_has_many_through(models, relation_name, related, through, fk, sk, query_opts, constraint)
+        batch_load_has_many_through(
+          models,
+          relation_name,
+          related,
+          through,
+          fk,
+          sk,
+          query_opts,
+          constraint
+        )
 
       {:has_one_through, _name, related, through, fk, sk} ->
         models
@@ -1111,7 +1161,16 @@ defmodule Laravex.Database.Model do
     end)
   end
 
-  defp batch_load_belongs_to_many(models, relation_name, related, pivot, fk, rk, pivot_cols, query_opts) do
+  defp batch_load_belongs_to_many(
+         models,
+         relation_name,
+         related,
+         pivot,
+         fk,
+         rk,
+         pivot_cols,
+         query_opts
+       ) do
     pivot_cols = Enum.map(List.wrap(pivot_cols), &to_string/1)
     ids = Enum.map(models, & &1.id) |> Enum.reject(&is_nil/1) |> Enum.uniq()
 
@@ -1151,7 +1210,9 @@ defmodule Laravex.Database.Model do
           if pivot_cols != [] do
             pivot_data =
               pivot_cols
-              |> Enum.map(fn col -> {col, Map.get(row, col) || Map.get(row, String.to_atom(col))} end)
+              |> Enum.map(fn col ->
+                {col, Map.get(row, col) || Map.get(row, String.to_atom(col))}
+              end)
               |> Map.new()
 
             Process.put(relation_key_by_owner(owner_id, relation_name, related_id), pivot_data)
@@ -1172,7 +1233,16 @@ defmodule Laravex.Database.Model do
     {:laravex_pivot, owner_id, to_string(relation_name), related_id}
   end
 
-  defp batch_load_morph_many(models, owner_mod, relation_name, related, morph_name, morph_type, query_opts, constraint) do
+  defp batch_load_morph_many(
+         models,
+         owner_mod,
+         relation_name,
+         related,
+         morph_name,
+         morph_type,
+         query_opts,
+         constraint
+       ) do
     type_col = "#{morph_name}_type"
     id_col = "#{morph_name}_id"
     ids = Enum.map(models, & &1.id) |> Enum.reject(&is_nil/1) |> Enum.uniq()
@@ -1258,7 +1328,17 @@ defmodule Laravex.Database.Model do
     end)
   end
 
-  defp batch_load_morph_to_many(models, owner_mod, relation_name, related, pivot, morph_name, rk, morph_type, query_opts) do
+  defp batch_load_morph_to_many(
+         models,
+         owner_mod,
+         relation_name,
+         related,
+         pivot,
+         morph_name,
+         rk,
+         morph_type,
+         query_opts
+       ) do
     type_col = "#{morph_name}_type"
     id_col = "#{morph_name}_id"
     ids = Enum.map(models, & &1.id) |> Enum.reject(&is_nil/1) |> Enum.uniq()
@@ -1304,7 +1384,16 @@ defmodule Laravex.Database.Model do
     end)
   end
 
-  defp batch_load_has_many_through(models, relation_name, related, through, fk, sk, query_opts, constraint) do
+  defp batch_load_has_many_through(
+         models,
+         relation_name,
+         related,
+         through,
+         fk,
+         sk,
+         query_opts,
+         constraint
+       ) do
     ids = Enum.map(models, & &1.id) |> Enum.reject(&is_nil/1) |> Enum.uniq()
 
     through_rows =
@@ -1347,11 +1436,11 @@ defmodule Laravex.Database.Model do
 
     Enum.map(models, fn model ->
       children =
-        (Map.get(through_by_owner, model.id, [])
-         |> Enum.flat_map(fn through_row ->
-           through_id = Map.get(through_row, "id") || Map.get(through_row, :id)
-           Map.get(related_by_through, through_id, [])
-         end))
+        Map.get(through_by_owner, model.id, [])
+        |> Enum.flat_map(fn through_row ->
+          through_id = Map.get(through_row, "id") || Map.get(through_row, :id)
+          Map.get(related_by_through, through_id, [])
+        end)
 
       put_loaded(model, relation_name, children)
     end)
@@ -1553,7 +1642,11 @@ defmodule Laravex.Database.Model do
   end
 
   def refresh(%{__struct__: mod, id: id} = model) when not is_nil(id) do
-    opts = if function_exported?(mod, :soft_deletes?, 0) and mod.soft_deletes?(), do: [with_trashed: true], else: []
+    opts =
+      if function_exported?(mod, :soft_deletes?, 0) and mod.soft_deletes?(),
+        do: [with_trashed: true],
+        else: []
+
     mod.find(id, opts) || model
   end
 
@@ -1712,7 +1805,10 @@ defmodule Laravex.Database.Model do
 
   def to_map(model) do
     mod = model.__struct__
-    base_hidden = if function_exported?(mod, :hidden, 0), do: Enum.map(mod.hidden(), &to_string/1), else: []
+
+    base_hidden =
+      if function_exported?(mod, :hidden, 0), do: Enum.map(mod.hidden(), &to_string/1), else: []
+
     %{hidden: extra_hidden, visible: extra_visible} =
       Process.get(serialization_key(model), %{hidden: [], visible: []})
 
@@ -1736,7 +1832,8 @@ defmodule Laravex.Database.Model do
 
   defp original_key(model), do: {:laravex_original, model.__struct__, Map.get(model, :id)}
 
-  defp serialization_key(model), do: {:laravex_serialization, model.__struct__, Map.get(model, :id)}
+  defp serialization_key(model),
+    do: {:laravex_serialization, model.__struct__, Map.get(model, :id)}
 
   defp was_changed_key(model), do: {:laravex_was_changed, model.__struct__, Map.get(model, :id)}
 
@@ -1820,22 +1917,26 @@ defmodule Laravex.Database.Model do
   defp cast_one(:boolean, _), do: false
 
   defp cast_one(:array, v) when is_list(v), do: v
+
   defp cast_one(:array, v) when is_binary(v) do
     case Laravex.Support.JSON.decode(v) do
       {:ok, list} when is_list(list) -> list
       _ -> []
     end
   end
+
   defp cast_one(:array, nil), do: []
   defp cast_one(:array, _), do: []
 
   defp cast_one(:json, v) when is_map(v) or is_list(v), do: v
+
   defp cast_one(:json, v) when is_binary(v) do
     case Laravex.Support.JSON.decode(v) do
       {:ok, decoded} -> decoded
       _ -> v
     end
   end
+
   defp cast_one(:json, nil), do: nil
 
   defp cast_one("decimal:" <> places, v), do: cast_decimal(v, places)

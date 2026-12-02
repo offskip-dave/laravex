@@ -34,7 +34,13 @@ defmodule Laravex.JsonSchema do
         end
 
       {field_rules, nested, n2} =
-        one_property(property, attr, MapSet.member?(required, to_string(name)), not is_nil(prefix), n)
+        one_property(
+          property,
+          attr,
+          MapSet.member?(required, to_string(name)),
+          not is_nil(prefix),
+          n
+        )
 
       {Map.merge(Map.put(acc, attr, field_rules), nested), n2}
     end)
@@ -42,7 +48,9 @@ defmodule Laravex.JsonSchema do
 
   defp one_property(schema, attr, required?, nested?, nodes) when is_map(schema) do
     nodes = nodes + 1
-    if nodes > @max_nodes, do: raise(ArgumentError, "JSON Schema expands beyond #{@max_nodes} nodes")
+
+    if nodes > @max_nodes,
+      do: raise(ArgumentError, "JSON Schema expands beyond #{@max_nodes} nodes")
 
     presence = presence_rules(schema, required?, nested?)
     types = types_of(schema)
@@ -91,8 +99,12 @@ defmodule Laravex.JsonSchema do
     ["string"]
     |> maybe_add(Map.get(schema, "format") == "email", fn -> "email" end)
     |> maybe_add(Map.get(schema, "format") == "uri", fn -> "url" end)
-    |> maybe_add(is_integer(Map.get(schema, "minLength")), fn -> "min:#{Map.get(schema, "minLength")}" end)
-    |> maybe_add(is_integer(Map.get(schema, "maxLength")), fn -> "max:#{Map.get(schema, "maxLength")}" end)
+    |> maybe_add(is_integer(Map.get(schema, "minLength")), fn ->
+      "min:#{Map.get(schema, "minLength")}"
+    end)
+    |> maybe_add(is_integer(Map.get(schema, "maxLength")), fn ->
+      "max:#{Map.get(schema, "maxLength")}"
+    end)
   end
 
   defp type_rules("integer", schema) do

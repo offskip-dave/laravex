@@ -35,8 +35,16 @@ defmodule Laravex.Http.Response do
         links: %{
           first: Laravex.Http.Paginator.page_url(page, 1, path),
           last: Laravex.Http.Paginator.page_url(page, last, path),
-          prev: if(current > 1, do: Laravex.Http.Paginator.page_url(page, current - 1, path), else: nil),
-          next: if(current < last, do: Laravex.Http.Paginator.page_url(page, current + 1, path), else: nil)
+          prev:
+            if(current > 1,
+              do: Laravex.Http.Paginator.page_url(page, current - 1, path),
+              else: nil
+            ),
+          next:
+            if(current < last,
+              do: Laravex.Http.Paginator.page_url(page, current + 1, path),
+              else: nil
+            )
         },
         meta: %{
           current_page: current,
@@ -84,7 +92,8 @@ defmodule Laravex.Http.Response do
   end
 
   @doc "File download response with a streamed on-disk body (`{:stream, path}`)."
-  def stream_download(full_path, filename, opts \\ []) when is_binary(full_path) and is_binary(filename) do
+  def stream_download(full_path, filename, opts \\ [])
+      when is_binary(full_path) and is_binary(filename) do
     content_type = Keyword.get(opts, :content_type, "application/octet-stream")
     disposition = if Keyword.get(opts, :inline, false), do: "inline", else: "attachment"
     safe_name = String.replace(filename, "\"", "")
@@ -127,8 +136,12 @@ defmodule Laravex.Http.Response do
     path = Keyword.get(opts, :path, Laravex.Config.Repository.get("session.path", "/"))
     http_only = Keyword.get(opts, :http_only, true)
     domain = Keyword.get(opts, :domain, Laravex.Config.Repository.get("session.domain"))
-    secure = Keyword.get(opts, :secure, truthy?(Laravex.Config.Repository.get("session.secure", false)))
-    same_site = Keyword.get(opts, :same_site, Laravex.Config.Repository.get("session.same_site", "lax"))
+
+    secure =
+      Keyword.get(opts, :secure, truthy?(Laravex.Config.Repository.get("session.secure", false)))
+
+    same_site =
+      Keyword.get(opts, :same_site, Laravex.Config.Repository.get("session.same_site", "lax"))
 
     cookie =
       "#{name}=#{URI.encode(to_string(value))}; Path=#{path}" <>
@@ -154,7 +167,8 @@ defmodule Laravex.Http.Response do
     set_cookies = Enum.map(response.cookies, fn c -> {"set-cookie", c} end)
 
     headers =
-      (response.headers ++ set_cookies ++ [{"content-length", Integer.to_string(byte_size(body_bin))}])
+      (response.headers ++
+         set_cookies ++ [{"content-length", Integer.to_string(byte_size(body_bin))}])
       |> Enum.map(fn {k, v} -> "#{k}: #{v}\r\n" end)
 
     [

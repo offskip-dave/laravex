@@ -235,7 +235,8 @@ defmodule Laravex.Support.Str do
 
   def is_url?(s) when is_binary(s) do
     case URI.parse(s) do
-      %URI{scheme: scheme, host: host} when scheme in ["http", "https"] and is_binary(host) and host != "" ->
+      %URI{scheme: scheme, host: host}
+      when scheme in ["http", "https"] and is_binary(host) and host != "" ->
         true
 
       _ ->

@@ -42,8 +42,11 @@ defmodule Laravex.Support.Macroable do
       @doc false
       def __macro_call__(name, args) when is_atom(name) and is_list(args) do
         case fetch_macro(name) do
-          {:ok, fun} -> apply(fun, args)
-          :error -> raise UndefinedFunctionError, module: __MODULE__, function: name, arity: length(args)
+          {:ok, fun} ->
+            apply(fun, args)
+
+          :error ->
+            raise UndefinedFunctionError, module: __MODULE__, function: name, arity: length(args)
         end
       end
     end

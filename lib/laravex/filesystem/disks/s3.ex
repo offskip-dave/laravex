@@ -83,6 +83,7 @@ defmodule Laravex.Filesystem.Disks.S3 do
 
   defp initiate_multipart(disk, path) do
     url = object_url(disk.cfg, path) <> "?uploads"
+
     case request(:post, url, disk.cfg, [], "") do
       {:ok, {{_, status, _}, _, body}} when status in 200..299 ->
         xml = body_text(body)
@@ -101,7 +102,10 @@ defmodule Laravex.Filesystem.Disks.S3 do
   end
 
   defp upload_part(disk, path, upload_id, part_number, body) do
-    url = object_url(disk.cfg, path) <> "?partNumber=#{part_number}&uploadId=#{URI.encode_www_form(upload_id)}"
+    url =
+      object_url(disk.cfg, path) <>
+        "?partNumber=#{part_number}&uploadId=#{URI.encode_www_form(upload_id)}"
+
     headers = [{~c"content-length", Integer.to_charlist(byte_size(body))}]
 
     case request(:put, url, disk.cfg, headers, body) do
@@ -128,9 +132,14 @@ defmodule Laravex.Filesystem.Disks.S3 do
     headers = [{~c"content-type", ~c"application/xml"}]
 
     case request(:post, url, disk.cfg, headers, body) do
-      {:ok, {{_, status, _}, _, _}} when status in 200..299 -> :ok
-      {:ok, {{_, status, _}, _, resp}} -> raise "S3 complete multipart failed (#{status}): #{body_text(resp)}"
-      {:error, reason} -> raise "S3 complete multipart error: #{inspect(reason)}"
+      {:ok, {{_, status, _}, _, _}} when status in 200..299 ->
+        :ok
+
+      {:ok, {{_, status, _}, _, resp}} ->
+        raise "S3 complete multipart failed (#{status}): #{body_text(resp)}"
+
+      {:error, reason} ->
+        raise "S3 complete multipart error: #{inspect(reason)}"
     end
   end
 
@@ -141,8 +150,12 @@ defmodule Laravex.Filesystem.Disks.S3 do
       {:ok, {{_, 200, _}, headers, _}} ->
         headers
         |> Enum.find_value(fn
-          {k, v} -> if String.downcase(to_string(k)) == "content-length", do: String.to_integer(to_string(v))
-          _ -> nil
+          {k, v} ->
+            if String.downcase(to_string(k)) == "content-length",
+              do: String.to_integer(to_string(v))
+
+          _ ->
+            nil
         end)
 
       _ ->
@@ -155,9 +168,14 @@ defmodule Laravex.Filesystem.Disks.S3 do
     headers = [{~c"range", String.to_charlist("bytes=#{start}-#{stop}")}]
 
     case request(:get, url, disk.cfg, headers, "") do
-      {:ok, {{_, status, _}, _, body}} when status in [200, 206] -> IO.iodata_to_binary(body)
-      {:ok, {{_, status, _}, _, body}} -> raise "S3 range get failed (#{status}): #{body_text(body)}"
-      {:error, reason} -> raise "S3 range get error: #{inspect(reason)}"
+      {:ok, {{_, status, _}, _, body}} when status in [200, 206] ->
+        IO.iodata_to_binary(body)
+
+      {:ok, {{_, status, _}, _, body}} ->
+        raise "S3 range get failed (#{status}): #{body_text(body)}"
+
+      {:error, reason} ->
+        raise "S3 range get error: #{inspect(reason)}"
     end
   end
 
@@ -237,7 +255,13 @@ defmodule Laravex.Filesystem.Disks.S3 do
   defp request(method, url, cfg, headers, body) do
     uri = URI.parse(url)
     signed_headers = sign_headers(method, uri, cfg, headers, body)
-    :httpc.request(method, {url, signed_headers}, [{:timeout, 30_000}], if(body == "", do: [], else: [body: body]))
+
+    :httpc.request(
+      method,
+      {url, signed_headers},
+      [{:timeout, 30_000}],
+      if(body == "", do: [], else: [body: body])
+    )
   end
 
   defp sign_headers(method, %URI{} = uri, cfg, headers, body) do
@@ -252,7 +276,15 @@ defmodule Laravex.Filesystem.Disks.S3 do
     end
   end
 
-  defp aws_sig_v4(method, %URI{host: host, path: path, query: query}, region, access_key, secret, headers, body) do
+  defp aws_sig_v4(
+         method,
+         %URI{host: host, path: path, query: query},
+         region,
+         access_key,
+         secret,
+         headers,
+         body
+       ) do
     service = "s3"
     now = DateTime.utc_now()
     amz_date = Calendar.strftime(now, "%Y%m%dT%H%M%SZ")
@@ -304,7 +336,9 @@ defmodule Laravex.Filesystem.Disks.S3 do
       |> Enum.join("\n")
 
     signing_key = signing_key(secret, date_stamp, region, service)
-    signature = :crypto.mac(:hmac, :sha256, signing_key, string_to_sign) |> Base.encode16(case: :lower)
+
+    signature =
+      :crypto.mac(:hmac, :sha256, signing_key, string_to_sign) |> Base.encode16(case: :lower)
 
     auth =
       "AWS4-HMAC-SHA256 Credential=#{access_key}/#{credential_scope}, " <>

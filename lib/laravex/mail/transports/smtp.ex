@@ -17,7 +17,9 @@ defmodule Laravex.Mail.Transports.Smtp do
     pass = Map.get(cfg, "password") || Map.get(cfg, :password)
     ehlo = Map.get(cfg, "local_domain") || Map.get(cfg, "local_domain") || "localhost"
 
-    from = Map.get(message, :from_address) || Map.get(message, "from_address") || "hello@example.com"
+    from =
+      Map.get(message, :from_address) || Map.get(message, "from_address") || "hello@example.com"
+
     to = Map.get(message, :to) || Map.get(message, "to") || raise "SMTP requires a :to address"
 
     recipients = List.wrap(to) |> Enum.map(&to_string/1)

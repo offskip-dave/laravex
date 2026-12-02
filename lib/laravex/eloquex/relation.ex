@@ -128,7 +128,10 @@ defmodule Laravex.Eloquex.Relation do
   defmodule BelongsTo do
     defstruct [:owner, :related, :foreign_key, :name, :default]
 
-    def get(%__MODULE__{owner: owner, related: related, foreign_key: fk, default: default}, opts \\ []) do
+    def get(
+          %__MODULE__{owner: owner, related: related, foreign_key: fk, default: default},
+          opts \\ []
+        ) do
       fk_atom = String.to_atom(fk)
       id = Map.get(owner, fk_atom)
 
@@ -422,7 +425,9 @@ defmodule Laravex.Eloquex.Relation do
 
       ids =
         pivot_rows
-        |> Enum.map(fn row -> Map.get(row, rel.related_key) || Map.get(row, String.to_atom(rel.related_key)) end)
+        |> Enum.map(fn row ->
+          Map.get(row, rel.related_key) || Map.get(row, String.to_atom(rel.related_key))
+        end)
         |> Enum.reject(&is_nil/1)
 
       if ids == [] do

@@ -116,7 +116,8 @@ defmodule Laravex.Support.RedisClient do
     port = Keyword.get(opts, :port, cfg.port)
     timeout = Keyword.get(opts, :timeout, cfg.timeout)
 
-    with {:ok, socket} <- :gen_tcp.connect(to_charlist(host), port, [:binary, active: false], timeout),
+    with {:ok, socket} <-
+           :gen_tcp.connect(to_charlist(host), port, [:binary, active: false], timeout),
          :ok <- maybe_auth(socket, cfg.password),
          :ok <- maybe_select_db(socket, cfg.database) do
       {:ok, socket}

@@ -10,4 +10,3 @@ defmodule Bootstrap.Providers do
     ]
   end
 end
-

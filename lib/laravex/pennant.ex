@@ -73,7 +73,10 @@ defmodule Laravex.Pennant do
   end
 
   defp store do
-    case to_string(Laravex.Config.Repository.get("pennant.store") || System.get_env("PENNANT_STORE") || "array") do
+    case to_string(
+           Laravex.Config.Repository.get("pennant.store") || System.get_env("PENNANT_STORE") ||
+             "array"
+         ) do
       "database" -> :database
       _ -> :array
     end
@@ -83,7 +86,9 @@ defmodule Laravex.Pennant do
   defp key(feature, scope), do: "#{feature}:#{inspect(scope)}"
 
   defp db_active?(key) do
-    case Laravex.Database.Connection.query("SELECT active FROM features WHERE name = ? LIMIT 1", [key]) do
+    case Laravex.Database.Connection.query("SELECT active FROM features WHERE name = ? LIMIT 1", [
+           key
+         ]) do
       [%{"active" => v}] when v in [1, "1", true, "true"] -> true
       _ -> false
     end

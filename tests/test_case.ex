@@ -79,7 +79,8 @@ defmodule Laravex.TestCase do
 
     cond do
       String.contains?(ct, "application/json") or headers["accept"] == "application/json" ->
-        {Laravex.Support.JSON.encode!(body), Map.put_new(headers, "content-type", "application/json")}
+        {Laravex.Support.JSON.encode!(body),
+         Map.put_new(headers, "content-type", "application/json")}
 
       true ->
         {URI.encode_query(Map.new(body, fn {k, v} -> {to_string(k), to_string(v)} end)),
@@ -144,6 +145,7 @@ defmodule Laravex.TestCase do
   defp assert_json_subset(actual, expected) when is_map(expected) and is_map(actual) do
     Enum.each(expected, fn {k, v} ->
       key = to_string(k)
+
       assert Map.has_key?(actual, key) or Map.has_key?(actual, k),
              "Missing JSON key #{inspect(key)}"
 
@@ -152,7 +154,7 @@ defmodule Laravex.TestCase do
     end)
   end
 
-  defp assert_json_subset(actual, expected), do: assert actual == expected
+  defp assert_json_subset(actual, expected), do: assert(actual == expected)
 
   def session(key, default \\ nil) do
     case Process.get(:laravex_request) do

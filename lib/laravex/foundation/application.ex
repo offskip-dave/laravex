@@ -168,7 +168,7 @@ defmodule Laravex.Foundation.Application do
 
   defp deferred_provider?(mod) do
     cond do
-      function_exported?(mod, :defer, 0) -> mod.defer() in [true, :true]
+      function_exported?(mod, :defer, 0) -> mod.defer() in [true, true]
       function_exported?(mod, :deferred?, 0) -> mod.deferred?()
       true -> false
     end
@@ -179,7 +179,8 @@ defmodule Laravex.Foundation.Application do
   defp warn_missing_app_key do
     key = Laravex.Config.Repository.get("app.key") || Laravex.Env.get("APP_KEY")
 
-    if (is_nil(key) or key == "") and not testing?() and not Application.get_env(:laravex, :app_key_warned, false) do
+    if (is_nil(key) or key == "") and not testing?() and
+         not Application.get_env(:laravex, :app_key_warned, false) do
       Application.put_env(:laravex, :app_key_warned, true)
       IO.puts(:stderr, "WARNING: APP_KEY is not set. Run `./artisan key:generate`.")
     end

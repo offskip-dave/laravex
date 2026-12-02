@@ -26,7 +26,9 @@ defmodule Laravex.Cache.Stores.File do
     cfg = Laravex.Config.Repository.get("cache.stores.file.lock_path")
 
     cond do
-      is_binary(cfg) and cfg != "" -> cfg
+      is_binary(cfg) and cfg != "" ->
+        cfg
+
       true ->
         Path.join(Laravex.Foundation.Application.base_path(), "storage/framework/cache/locks")
     end
@@ -36,7 +38,9 @@ defmodule Laravex.Cache.Stores.File do
     cfg = Laravex.Config.Repository.get("cache.stores.file.path")
 
     cond do
-      is_binary(cfg) and cfg != "" -> cfg
+      is_binary(cfg) and cfg != "" ->
+        cfg
+
       true ->
         Path.join(Laravex.Foundation.Application.base_path(), "storage/framework/cache/data")
     end

@@ -110,9 +110,14 @@ defmodule Laravex.Validation do
         end
       else
         cond do
-          Map.has_key?(data, key) -> Map.put(acc, key, Map.get(data, key))
-          Map.has_key?(data, String.to_atom(key)) -> Map.put(acc, key, Map.get(data, String.to_atom(key)))
-          true -> acc
+          Map.has_key?(data, key) ->
+            Map.put(acc, key, Map.get(data, key))
+
+          Map.has_key?(data, String.to_atom(key)) ->
+            Map.put(acc, key, Map.get(data, String.to_atom(key)))
+
+          true ->
+            acc
         end
       end
     end)
@@ -253,6 +258,8 @@ defmodule Laravex.Validation do
       []
     else
       {bail?, rules} = extract_bail(rules)
+      # Sibling rules for dimensions SVG allow-list (#62716).
+      Process.put({:laravex_field_rules, field}, rules)
 
       Enum.reduce_while(rules, [], fn rule, acc ->
         msgs =
@@ -330,26 +337,26 @@ defmodule Laravex.Validation do
       "required" ->
         if blank?(value), do: ["The #{field} field is required."], else: []
 
-          "required_if:" <> rest ->
-            conditional_required(field, value, data, rest, :if)
+      "required_if:" <> rest ->
+        conditional_required(field, value, data, rest, :if)
 
-          "required_unless:" <> rest ->
-            conditional_required(field, value, data, rest, :unless)
+      "required_unless:" <> rest ->
+        conditional_required(field, value, data, rest, :unless)
 
-          "required_with:" <> rest ->
-            required_with_rule(field, value, data, rest, :any)
+      "required_with:" <> rest ->
+        required_with_rule(field, value, data, rest, :any)
 
-          "required_with_all:" <> rest ->
-            required_with_rule(field, value, data, rest, :all)
+      "required_with_all:" <> rest ->
+        required_with_rule(field, value, data, rest, :all)
 
-          "required_without:" <> rest ->
-            required_without_rule(field, value, data, rest, :any)
+      "required_without:" <> rest ->
+        required_without_rule(field, value, data, rest, :any)
 
-          "required_without_all:" <> rest ->
-            required_without_rule(field, value, data, rest, :all)
+      "required_without_all:" <> rest ->
+        required_without_rule(field, value, data, rest, :all)
 
-          "prohibited" ->
-            if blank?(value), do: [], else: ["The #{field} field is prohibited."]
+      "prohibited" ->
+        if blank?(value), do: [], else: ["The #{field} field is prohibited."]
 
       "prohibited_if:" <> rest ->
         conditional_prohibited(field, value, data, rest, :if)
@@ -488,18 +495,10 @@ defmodule Laravex.Validation do
         end
 
       "image" ->
-        case value do
-          %Laravex.Http.UploadedFile{} = f ->
-            if Laravex.Http.UploadedFile.image?(f),
-              do: [],
-              else: ["The #{field} field must be an image."]
+        image_rule(field, value, "")
 
-          nil ->
-            []
-
-          _ ->
-            ["The #{field} field must be an image."]
-        end
+      "image:" <> opts ->
+        image_rule(field, value, opts)
 
       "dimensions:" <> rest ->
         dimensions_rule(field, value, rest)
@@ -626,32 +625,37 @@ defmodule Laravex.Validation do
         distinct_rule(field, value)
 
       "alpha" ->
-        if is_nil(value) or blank?(value) or (is_binary(value) and Regex.match?(~r/^\p{L}+$/u, value)),
-          do: [],
-          else: ["The #{field} field must only contain letters."]
+        if is_nil(value) or blank?(value) or
+             (is_binary(value) and Regex.match?(~r/^\p{L}+$/u, value)),
+           do: [],
+           else: ["The #{field} field must only contain letters."]
 
       "alpha_num" ->
         if is_nil(value) or blank?(value) or
              (is_binary(value) and Regex.match?(~r/^[\p{L}0-9]+$/u, value)),
-          do: [],
-          else: ["The #{field} field must only contain letters and numbers."]
+           do: [],
+           else: ["The #{field} field must only contain letters and numbers."]
 
       "alpha_dash" ->
         if is_nil(value) or blank?(value) or
              (is_binary(value) and Regex.match?(~r/^[\p{L}0-9_-]+$/u, value)),
-          do: [],
-          else: ["The #{field} field must only contain letters, numbers, dashes and underscores."]
+           do: [],
+           else: [
+             "The #{field} field must only contain letters, numbers, dashes and underscores."
+           ]
 
       "ascii" ->
-        if is_nil(value) or blank?(value) or (is_binary(value) and Regex.match?(~r/^[\x00-\x7F]*$/, value)),
-          do: [],
-          else: ["The #{field} field must contain only ASCII characters."]
+        if is_nil(value) or blank?(value) or
+             (is_binary(value) and Regex.match?(~r/^[\x00-\x7F]*$/, value)),
+           do: [],
+           else: ["The #{field} field must contain only ASCII characters."]
 
       "hex_color" ->
         if is_nil(value) or blank?(value) or
-             (is_binary(value) and Regex.match?(~r/^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, value)),
-          do: [],
-          else: ["The #{field} field must be a valid hexadecimal color."]
+             (is_binary(value) and
+                Regex.match?(~r/^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, value)),
+           do: [],
+           else: ["The #{field} field must be a valid hexadecimal color."]
 
       "different:" <> other_field ->
         other = Map.get(data, other_field) || Map.get(data, String.to_atom(other_field))
@@ -661,11 +665,7 @@ defmodule Laravex.Validation do
           else: ["The #{field} and #{other_field} must be different."]
 
       "not_in:" <> list ->
-        denied = String.split(list, ",")
-
-        if is_nil(value) or to_string(value) not in denied,
-          do: [],
-          else: ["The selected #{field} is invalid."]
+        not_in_rule(field, value, list)
 
       "gt:" <> other ->
         compare_numeric_rule(field, value, data, String.trim(other), :gt)
@@ -680,46 +680,22 @@ defmodule Laravex.Validation do
         compare_numeric_rule(field, value, data, String.trim(other), :lte)
 
       "starts_with:" <> list ->
-        prefixes = String.split(list, ",")
-
-        if is_nil(value) or blank?(value) or
-             Enum.any?(prefixes, &String.starts_with?(to_string(value), &1)),
-           do: [],
-           else: ["The #{field} field must start with one of the following: #{list}."]
+        string_affix_rule(field, value, list, :starts_with)
 
       "ends_with:" <> list ->
-        suffixes = String.split(list, ",")
-
-        if is_nil(value) or blank?(value) or
-             Enum.any?(suffixes, &String.ends_with?(to_string(value), &1)),
-           do: [],
-           else: ["The #{field} field must end with one of the following: #{list}."]
+        string_affix_rule(field, value, list, :ends_with)
 
       "doesnt_start_with:" <> list ->
-        prefixes = String.split(list, ",")
-
-        if is_nil(value) or blank?(value) or
-             not Enum.any?(prefixes, &String.starts_with?(to_string(value), &1)),
-           do: [],
-           else: ["The #{field} field must not start with one of the following: #{list}."]
+        string_affix_rule(field, value, list, :doesnt_start_with)
 
       "doesnt_end_with:" <> list ->
-        suffixes = String.split(list, ",")
-
-        if is_nil(value) or blank?(value) or
-             not Enum.any?(suffixes, &String.ends_with?(to_string(value), &1)),
-           do: [],
-           else: ["The #{field} field must not end with one of the following: #{list}."]
+        string_affix_rule(field, value, list, :doesnt_end_with)
 
       "lowercase" ->
-        if is_nil(value) or blank?(value) or to_string(value) == String.downcase(to_string(value)),
-          do: [],
-          else: ["The #{field} field must be lowercase."]
+        case_rule(field, value, :lowercase)
 
       "uppercase" ->
-        if is_nil(value) or blank?(value) or to_string(value) == String.upcase(to_string(value)),
-          do: [],
-          else: ["The #{field} field must be uppercase."]
+        case_rule(field, value, :uppercase)
 
       "size:" <> n ->
         size = String.to_integer(n)
@@ -1155,7 +1131,10 @@ defmodule Laravex.Validation do
       is_nil(value) or blank?(value) ->
         []
 
-      contains_any?(value, denied) ->
+      is_list(value) and list_contains_stringified?(value, denied) ->
+        ["The #{field} field contains a prohibited value."]
+
+      not is_list(value) and contains_any?(value, denied) ->
         ["The #{field} field contains a prohibited value."]
 
       true ->
@@ -1170,7 +1149,10 @@ defmodule Laravex.Validation do
       is_nil(value) or blank?(value) ->
         []
 
-      contains_any?(value, needed) ->
+      is_list(value) and list_contains_stringified?(value, needed) ->
+        []
+
+      not is_list(value) and contains_any?(value, needed) ->
         []
 
       true ->
@@ -1178,13 +1160,22 @@ defmodule Laravex.Validation do
     end
   end
 
+  # Compare list elements as strings against string parameters (#62704).
+  defp list_contains_stringified?(list, needles) when is_list(list) do
+    Enum.any?(list, fn element ->
+      cond do
+        is_list(element) or is_map(element) -> false
+        true -> to_string(element) in needles
+      end
+    end)
+  end
+
   defp contains_any?(value, needles) when is_binary(value) do
     Enum.any?(needles, &String.contains?(value, &1))
   end
 
   defp contains_any?(value, needles) when is_list(value) do
-    stringified = Enum.map(value, &to_string/1)
-    Enum.any?(needles, &(&1 in stringified))
+    list_contains_stringified?(value, needles)
   end
 
   defp contains_any?(value, needles) when is_map(value) do
@@ -1194,6 +1185,97 @@ defmodule Laravex.Validation do
   end
 
   defp contains_any?(_, _), do: false
+
+  defp not_in_rule(_field, nil, _), do: []
+
+  defp not_in_rule(field, value, list) do
+    denied = list |> String.split(",") |> Enum.map(&String.trim/1)
+
+    elements = if is_list(value), do: value, else: [value]
+
+    if Enum.any?(elements, &value_matches_any_parameter?(&1, denied)) do
+      ["The selected #{field} is invalid."]
+    else
+      []
+    end
+  end
+
+  # Reject if equal as string or numerically (#62703). Nested arrays never match.
+  defp value_matches_any_parameter?(value, _params) when is_list(value) or is_map(value),
+    do: false
+
+  defp value_matches_any_parameter?(value, params) do
+    value_s = to_string(value)
+
+    Enum.any?(params, fn param ->
+      param_s = to_string(param)
+
+      value_s == param_s or
+        (numeric?(value_s) and numeric?(param_s) and to_number(value_s) == to_number(param_s))
+    end)
+  end
+
+  defp string_affix_rule(_field, value, _list, _op) when is_nil(value) or value == "", do: []
+
+  defp string_affix_rule(field, value, list, op) do
+    parts = String.split(list, ",")
+
+    cond do
+      not (is_binary(value) or is_number(value)) ->
+        ["The #{field} field format is invalid."]
+
+      true ->
+        s = to_string(value)
+
+        ok? =
+          case op do
+            :starts_with -> Enum.any?(parts, &String.starts_with?(s, &1))
+            :ends_with -> Enum.any?(parts, &String.ends_with?(s, &1))
+            :doesnt_start_with -> not Enum.any?(parts, &String.starts_with?(s, &1))
+            :doesnt_end_with -> not Enum.any?(parts, &String.ends_with?(s, &1))
+          end
+
+        if ok? do
+          []
+        else
+          label =
+            case op do
+              :starts_with -> "must start with"
+              :ends_with -> "must end with"
+              :doesnt_start_with -> "must not start with"
+              :doesnt_end_with -> "must not end with"
+            end
+
+          ["The #{field} field #{label} one of the following: #{list}."]
+        end
+    end
+  end
+
+  defp case_rule(_field, value, _mode) when is_nil(value) or value == "", do: []
+
+  defp case_rule(field, value, mode) do
+    if not is_binary(value) do
+      ["The #{field} field must be #{mode}."]
+    else
+      ok? =
+        case mode do
+          :lowercase -> value == String.downcase(value)
+          :uppercase -> value == String.upcase(value)
+        end
+
+      if ok?, do: [], else: ["The #{field} field must be #{mode}."]
+    end
+  end
+
+  defp image_rule(_field, nil, _), do: []
+
+  defp image_rule(field, %Laravex.Http.UploadedFile{} = f, _opts) do
+    if Laravex.Http.UploadedFile.image?(f),
+      do: [],
+      else: ["The #{field} field must be an image."]
+  end
+
+  defp image_rule(field, _value, _), do: ["The #{field} field must be an image."]
 
   defp valid_date?(value) when is_binary(value) do
     cond do
@@ -1397,20 +1479,72 @@ defmodule Laravex.Validation do
   defp dimensions_rule(_field, "", _), do: []
 
   defp dimensions_rule(field, %Laravex.Http.UploadedFile{} = file, spec) do
-    case image_dimensions(file) do
-      {:ok, width, height} ->
-        parse_dimensions_spec(spec)
-        |> Enum.reduce([], fn {key, limit}, acc ->
-          acc ++ dimension_check(field, width, height, key, limit)
-        end)
+    if svg_upload?(file) do
+      if allows_svg_for_dimensions?(field),
+        do: [],
+        else: ["The #{field} field has invalid image dimensions."]
+    else
+      case image_dimensions(file) do
+        {:ok, width, height} ->
+          parse_dimensions_spec(spec)
+          |> Enum.reduce([], fn {key, limit}, acc ->
+            acc ++ dimension_check(field, width, height, key, limit)
+          end)
 
-      :error ->
-        ["The #{field} field must be an image."]
+        :error ->
+          ["The #{field} field must be an image."]
+      end
     end
   end
 
   defp dimensions_rule(field, _value, _spec),
     do: ["The #{field} field must be an image."]
+
+  defp svg_upload?(%Laravex.Http.UploadedFile{} = file) do
+    ext = Laravex.Http.UploadedFile.extension(file)
+    mime = String.downcase(to_string(Laravex.Http.UploadedFile.mime_type(file)))
+
+    ext == "svg" or mime in ["image/svg+xml", "image/svg"]
+  end
+
+  # SVG only passes dimensions when image:allow_svg / mimes:svg / mimetypes allow it (#62716).
+  defp allows_svg_for_dimensions?(field) do
+    rules = Process.get({:laravex_field_rules, field}, [])
+
+    Enum.any?(rules, fn rule ->
+      case rule do
+        "image:" <> opts ->
+          opts
+          |> String.split(",")
+          |> Enum.map(&String.trim/1)
+          |> Enum.any?(&(&1 == "allow_svg"))
+
+        "mimes:" <> list ->
+          list
+          |> String.split(",")
+          |> Enum.map(&String.trim/1)
+          |> Enum.map(&String.downcase/1)
+          |> Enum.member?("svg")
+
+        "extensions:" <> list ->
+          list
+          |> String.split(",")
+          |> Enum.map(&String.trim/1)
+          |> Enum.map(&String.downcase/1)
+          |> Enum.member?("svg")
+
+        "mimetypes:" <> list ->
+          list
+          |> String.split(",")
+          |> Enum.map(&String.trim/1)
+          |> Enum.map(&String.downcase/1)
+          |> Enum.any?(&(&1 in ["image/svg+xml", "image/svg"]))
+
+        _ ->
+          false
+      end
+    end)
+  end
 
   defp parse_dimensions_spec(spec) do
     spec
@@ -1503,6 +1637,7 @@ defmodule Laravex.Validation do
   end
 
   defp scan_jpeg_sof(<<0xFF, 0xD9, _::binary>>), do: :error
+
   defp scan_jpeg_sof(<<0xFF, marker, rest::binary>>) when marker in @jpeg_sof_markers do
     case rest do
       <<_len::16-big, _precision, height::16-big, width::16-big, _::binary>> ->
@@ -1730,40 +1865,34 @@ defmodule Laravex.Validation do
   defp date_compare_rule(field, value, data, other, op) do
     left = parse_comparable_date(value)
     right = parse_comparable_date(data_get(data, other) || other)
-    cmp = if left && right, do: Date.compare(left, right), else: nil
 
-    cond do
-      is_nil(cmp) ->
-        []
+    # Non-date values fail comparison instead of raising (#62630).
+    if is_nil(left) or is_nil(right) do
+      date_compare_fail(field, other, op)
+    else
+      cmp = Date.compare(left, right)
 
-      op == :after and cmp == :gt ->
-        []
-
-      op == :before and cmp == :lt ->
-        []
-
-      op == :after_or_equal and cmp in [:gt, :eq] ->
-        []
-
-      op == :before_or_equal and cmp in [:lt, :eq] ->
-        []
-
-      op == :after ->
-        ["The #{field} field must be a date after #{other}."]
-
-      op == :before ->
-        ["The #{field} field must be a date before #{other}."]
-
-      op == :after_or_equal ->
-        ["The #{field} field must be a date after or equal to #{other}."]
-
-      op == :before_or_equal ->
-        ["The #{field} field must be a date before or equal to #{other}."]
-
-      true ->
-        []
+      cond do
+        op == :after and cmp == :gt -> []
+        op == :before and cmp == :lt -> []
+        op == :after_or_equal and cmp in [:gt, :eq] -> []
+        op == :before_or_equal and cmp in [:lt, :eq] -> []
+        true -> date_compare_fail(field, other, op)
+      end
     end
   end
+
+  defp date_compare_fail(field, other, :after),
+    do: ["The #{field} field must be a date after #{other}."]
+
+  defp date_compare_fail(field, other, :before),
+    do: ["The #{field} field must be a date before #{other}."]
+
+  defp date_compare_fail(field, other, :after_or_equal),
+    do: ["The #{field} field must be a date after or equal to #{other}."]
+
+  defp date_compare_fail(field, other, :before_or_equal),
+    do: ["The #{field} field must be a date before or equal to #{other}."]
 
   defp conditional_accepted(field, value, data, rest, mode) do
     case String.split(rest, ",", parts: 2) do
@@ -1981,7 +2110,7 @@ defmodule Laravex.Http.FormRequest do
   def models(request, key, model_class, callback) do
     {model_class, callback} = normalize_model_args(model_class, callback)
     model_class = model_class || guess_model_class(key)
-    ids = List.wrap(Laravex.Http.Request.input(request, key, []))
+    ids = model_identifiers(request, key)
     query = new_model_query(model_class, callback)
 
     if ids == [] do
@@ -1992,6 +2121,14 @@ defmodule Laravex.Http.FormRequest do
       |> Laravex.Database.Query.get()
       |> Enum.map(&model_class.from_row/1)
     end
+  end
+
+  # Flatten array input; drop nested arrays (#62631).
+  defp model_identifiers(request, key) do
+    request
+    |> Laravex.Http.Request.input(key, [])
+    |> List.wrap()
+    |> Enum.reject(&(is_list(&1) or is_map(&1)))
   end
 
   defp normalize_model_args(model_class, _callback) when is_function(model_class, 1),
@@ -2027,11 +2164,17 @@ defmodule Laravex.Http.FormRequest do
 
   defp singularize(word) do
     cond do
-      String.ends_with?(word, "ies") -> String.replace_suffix(word, "ies", "y")
-      String.ends_with?(word, "ses") -> String.replace_suffix(word, "ses", "s")
+      String.ends_with?(word, "ies") ->
+        String.replace_suffix(word, "ies", "y")
+
+      String.ends_with?(word, "ses") ->
+        String.replace_suffix(word, "ses", "s")
+
       String.ends_with?(word, "s") and not String.ends_with?(word, "ss") ->
         String.trim_trailing(word, "s")
-      true -> word
+
+      true ->
+        word
     end
   end
 end

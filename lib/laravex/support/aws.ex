@@ -18,7 +18,16 @@ defmodule Laravex.Support.Aws do
     aws_sig_v4(method, uri, region, service, key, secret, headers, body || "")
   end
 
-  def aws_sig_v4(method, %URI{host: host, path: path, query: query}, region, service, access_key, secret, headers, body) do
+  def aws_sig_v4(
+        method,
+        %URI{host: host, path: path, query: query},
+        region,
+        service,
+        access_key,
+        secret,
+        headers,
+        body
+      ) do
     now = DateTime.utc_now()
     amz_date = Calendar.strftime(now, "%Y%m%dT%H%M%SZ")
     date_stamp = Calendar.strftime(now, "%Y%m%d")
@@ -69,7 +78,9 @@ defmodule Laravex.Support.Aws do
       |> Enum.join("\n")
 
     signing_key = signing_key(secret, date_stamp, region, service)
-    signature = :crypto.mac(:hmac, :sha256, signing_key, string_to_sign) |> Base.encode16(case: :lower)
+
+    signature =
+      :crypto.mac(:hmac, :sha256, signing_key, string_to_sign) |> Base.encode16(case: :lower)
 
     auth =
       "AWS4-HMAC-SHA256 Credential=#{access_key}/#{credential_scope}, " <>

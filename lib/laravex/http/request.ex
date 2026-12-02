@@ -159,41 +159,61 @@ defmodule Laravex.Http.Request do
 
   def integer(%__MODULE__{} = request, key, default \\ 0) do
     case input(request, key) do
-      v when is_integer(v) -> v
-      v when is_float(v) -> trunc(v)
+      v when is_integer(v) ->
+        v
+
+      v when is_float(v) ->
+        trunc(v)
+
       v when is_binary(v) ->
         case Integer.parse(String.trim(v)) do
           {n, _} -> n
           :error -> default
         end
-      _ -> default
+
+      _ ->
+        default
     end
   end
 
   def float(%__MODULE__{} = request, key, default \\ 0.0) do
     case input(request, key) do
-      v when is_float(v) -> v
-      v when is_integer(v) -> v * 1.0
+      v when is_float(v) ->
+        v
+
+      v when is_integer(v) ->
+        v * 1.0
+
       v when is_binary(v) ->
         case Float.parse(String.trim(v)) do
           {n, _} -> n
           :error -> default
         end
-      _ -> default
+
+      _ ->
+        default
     end
   end
 
   def date(%__MODULE__{} = request, key, default \\ nil) do
     case input(request, key) do
-      %Date{} = d -> d
-      %DateTime{} = dt -> DateTime.to_date(dt)
-      %NaiveDateTime{} = ndt -> NaiveDateTime.to_date(ndt)
+      %Date{} = d ->
+        d
+
+      %DateTime{} = dt ->
+        DateTime.to_date(dt)
+
+      %NaiveDateTime{} = ndt ->
+        NaiveDateTime.to_date(ndt)
+
       v when is_binary(v) ->
         case Date.from_iso8601(String.slice(String.trim(v), 0, 10)) do
           {:ok, d} -> d
           _ -> default
         end
-      _ -> default
+
+      _ ->
+        default
     end
   end
 
@@ -299,11 +319,32 @@ defmodule Laravex.Http.Request do
 
   @doc "Laravel `Request::wantsJson()` — Accept prefers JSON."
   def wants_json?(%__MODULE__{} = request) do
-    accept = header(request, "accept") || ""
+    accept = String.downcase(header(request, "accept") || "")
 
     String.contains?(accept, "application/json") or
       String.contains?(accept, "+json") or
       request.expects_json == true
+  end
+
+  @doc "Laravel `Request::isJson()` — Content-Type is JSON (case-insensitive)."
+  def is_json?(%__MODULE__{} = request) do
+    ct = String.downcase(header(request, "content-type") || "")
+    String.contains?(ct, "/json") or String.contains?(ct, "+json")
+  end
+
+  @doc "Laravel `Request::prefetch()` — Purpose/Sec-Purpose prefetch or prerender."
+  def prefetch?(%__MODULE__{} = request) do
+    moz = String.downcase(header(request, "x-moz") || "")
+    purpose = String.downcase(header(request, "purpose") || "")
+
+    sec =
+      (header(request, "sec-purpose") || "")
+      |> String.split(";", parts: 2)
+      |> hd()
+      |> String.trim()
+      |> String.downcase()
+
+    moz == "prefetch" or purpose == "prefetch" or sec == "prefetch"
   end
 
   @doc "Laravel `Request::ajax()` — X-Requested-With: XMLHttpRequest."
@@ -323,9 +364,11 @@ defmodule Laravex.Http.Request do
   @doc "Absolute URL for the current request path + query."
   def full_url(%__MODULE__{} = request) do
     base = String.trim_trailing(to_string(Laravex.Config.Repository.get("app.url", "")), "/")
+
     query =
       if map_size(request.query || %{}) > 0 do
-        "?" <> URI.encode_query(Map.new(request.query, fn {k, v} -> {to_string(k), to_string(v)} end))
+        "?" <>
+          URI.encode_query(Map.new(request.query, fn {k, v} -> {to_string(k), to_string(v)} end))
       else
         ""
       end
@@ -353,11 +396,12 @@ defmodule Laravex.Http.Request do
   end
 
   defp headers_expect_json?(headers) do
-    accept = Map.get(headers, "accept", "")
-    content_type = Map.get(headers, "content-type", "")
+    accept = String.downcase(Map.get(headers, "accept", ""))
+    content_type = String.downcase(Map.get(headers, "content-type", ""))
 
     String.contains?(accept, "application/json") or
-      String.contains?(content_type, "application/json") or
+      String.contains?(content_type, "/json") or
+      String.contains?(content_type, "+json") or
       Map.get(headers, "x-requested-with") == "XMLHttpRequest"
   end
 
@@ -376,13 +420,13 @@ defmodule Laravex.Http.Request do
   end
 
   defp parse_body(headers, body) do
-    ct = Map.get(headers, "content-type", "")
+    ct = String.downcase(Map.get(headers, "content-type", ""))
 
     cond do
       String.contains?(ct, "multipart/form-data") ->
-        parse_multipart(ct, body)
+        parse_multipart(Map.get(headers, "content-type", ""), body)
 
-      String.contains?(ct, "application/json") ->
+      String.contains?(ct, "/json") or String.contains?(ct, "+json") ->
         case Laravex.Support.JSON.decode(body) do
           {:ok, map} when is_map(map) -> {stringify_keys(map), %{}}
           _ -> {%{}, %{}}
@@ -406,6 +450,7 @@ defmodule Laravex.Http.Request do
 
         Enum.reduce(parts, {%{}, %{}}, fn part, {params, files} ->
           part = String.trim(part)
+
           if part in ["", "--", "-"] do
             {params, files}
           else

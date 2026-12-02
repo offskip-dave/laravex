@@ -47,11 +47,13 @@ defmodule Tests.Unit.PhaseCDriversTest do
 
   test "optional service resolvers accept new drivers" do
     assert Laravex.Cache.Resolver.module("redis") == Laravex.Cache.Stores.Redis
+
     assert Laravex.Session.Resolver.module() in [
              Laravex.Session.Drivers.File,
              Laravex.Session.Drivers.Database,
              Laravex.Session.Drivers.Redis
            ]
+
     assert Laravex.Mail.Resolver.module("smtp") == Laravex.Mail.Transports.Smtp
     assert Laravex.Filesystem.Resolver.module(%{"driver" => "s3"}) == Laravex.Filesystem.Disks.S3
     assert Laravex.Broadcasting.Resolver.module("pubsub") == Laravex.Broadcasting.Drivers.Pubsub

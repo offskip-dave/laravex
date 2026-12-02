@@ -105,7 +105,9 @@ defmodule Laravex.Console.Kernel do
 
           nil ->
             case Laravex.Console.Router.dispatch(command, args) do
-              :ok -> :ok
+              :ok ->
+                :ok
+
               :not_found ->
                 Output.error("Command \"#{command}\" is not defined.")
                 System.halt(1)
@@ -120,7 +122,11 @@ defmodule Laravex.Console.Kernel do
 
   def cmd_list(_) do
     version = Application.spec(:laravex, :vsn) |> to_string()
-    Output.line("<options=bold>Laravex</> <fg=green;options=bold>Framework</> <fg=yellow>#{version}</>")
+
+    Output.line(
+      "<options=bold>Laravex</> <fg=green;options=bold>Framework</> <fg=yellow>#{version}</>"
+    )
+
     Output.writeln()
     Output.line("<comment>Usage:</comment>")
     Output.line("  command [options] [arguments]")
@@ -252,9 +258,26 @@ defmodule Laravex.Console.Kernel do
     end
   end
 
-  def cmd_migrate(_), do: (Laravex.Database.Migrator.migrate(); :ok)
-  def cmd_rollback(_), do: (Laravex.Database.Migrator.rollback(); :ok)
-  def cmd_refresh(_), do: (Laravex.Database.Migrator.refresh(); :ok)
+  def cmd_migrate(_),
+    do:
+      (
+        Laravex.Database.Migrator.migrate()
+        :ok
+      )
+
+  def cmd_rollback(_),
+    do:
+      (
+        Laravex.Database.Migrator.rollback()
+        :ok
+      )
+
+  def cmd_refresh(_),
+    do:
+      (
+        Laravex.Database.Migrator.refresh()
+        :ok
+      )
 
   def cmd_fresh(_) do
     Laravex.Database.Migrator.fresh()
@@ -534,7 +557,12 @@ defmodule Laravex.Console.Kernel do
         Output.section("Batch")
         Output.two_column_detail("ID", b.id)
         Output.two_column_detail("Name", b.name)
-        Output.two_column_detail("Total / Pending / Failed", "#{b.total_jobs} / #{b.pending_jobs} / #{b.failed_jobs}")
+
+        Output.two_column_detail(
+          "Total / Pending / Failed",
+          "#{b.total_jobs} / #{b.pending_jobs} / #{b.failed_jobs}"
+        )
+
         Output.two_column_detail("Failed job ids", inspect(b.failed_job_ids))
         Output.two_column_detail("Created", b.created_at)
         Output.two_column_detail("Finished", b.finished_at)
@@ -574,6 +602,7 @@ defmodule Laravex.Console.Kernel do
   def cmd_db_table([table | _]) when is_binary(table) do
     info = Laravex.Database.Introspection.table_info(table)
     Output.section("Table: #{info.name}")
+
     Output.line(
       "  <fg=gray>" <>
         String.pad_trailing("Column", 24) <>
@@ -741,6 +770,7 @@ defmodule Laravex.Console.Kernel do
       "<options=bold>Laravex Tinker</> <fg=gray>v#{version}</> " <>
         "<fg=gray>(Elixir #{elixir} — OTP #{otp})</>"
     )
+
     Output.line("<fg=gray>Type exit or quit to leave. Use <info>_</info> for the last result.</>")
     Output.writeln()
     tinker_loop([], nil)
@@ -770,7 +800,10 @@ defmodule Laravex.Console.Kernel do
   def cmd_about(_) do
     cfg = &Laravex.Config.Repository.get/2
     version = Application.spec(:laravex, :vsn) |> to_string()
-    url = cfg.("app.url", "http://localhost") |> to_string() |> String.replace(~r/^https?:\/\//, "")
+
+    url =
+      cfg.("app.url", "http://localhost") |> to_string() |> String.replace(~r/^https?:\/\//, "")
+
     debug? = truthy_config?(cfg.("app.debug", false))
     maintenance? = Laravex.Foundation.Maintenance.enabled?()
 
@@ -879,6 +912,7 @@ defmodule Laravex.Console.Kernel do
   def cmd_make_command(_), do: usage("make:command", "Name")
   def cmd_make_middleware([name | _]), do: Laravex.Generators.make_middleware(name)
   def cmd_make_middleware(_), do: usage("make:middleware", "Name")
+
   def cmd_make_resource([name | rest]) do
     collection? = "--collection" in rest or "-c" in rest
     Laravex.Generators.make_resource(name, collection: collection?)
@@ -999,7 +1033,11 @@ defmodule Laravex.Console.Kernel do
             try do
               {result, new_bindings} = Code.eval_string(line, bindings)
               tinker_dump(result)
-              tinker_loop(Keyword.merge(bindings, new_bindings) |> Keyword.put(:_, result), result)
+
+              tinker_loop(
+                Keyword.merge(bindings, new_bindings) |> Keyword.put(:_, result),
+                result
+              )
             rescue
               e ->
                 Output.error(Exception.format(:error, e, []) |> String.trim())
@@ -1047,5 +1085,4 @@ defmodule Laravex.Console.Kernel do
   end
 
   defp describe_schedule_task(_), do: "(callback)"
-
 end

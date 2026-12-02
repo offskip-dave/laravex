@@ -125,7 +125,7 @@ defmodule Laravex.Support.Helpers do
   defp truthy?(_), do: true
 
   def redirect(to) when is_binary(to) do
-    Laravex.Http.Response.redirect(to)
+    Laravex.Http.Response.redirect(normalize_redirect_url(to))
   end
 
   def redirect_with(to, flash) when is_binary(to) and is_map(flash) do
@@ -190,7 +190,24 @@ defmodule Laravex.Support.Helpers do
     redirect(Laravex.Routing.Router.url(name, params))
   end
 
-  def away(url) when is_binary(url), do: redirect(url)
+  def away(url) when is_binary(url), do: redirect(normalize_redirect_url(url))
+
+  # Browsers treat backslashes in the URI authority as forward slashes (#62718).
+  defp normalize_redirect_url(url) when is_binary(url) do
+    if String.contains?(url, "\\") do
+      Regex.replace(
+        ~r/^((?:https?|wss?|ftp):)([\/\\]+)([^\/\\?#]*)(\\?)/i,
+        url,
+        fn _, scheme, slashes, host, trail ->
+          sep = if String.contains?(slashes, "\\"), do: "//", else: slashes
+          trail = if trail == "", do: "", else: "/"
+          scheme <> sep <> host <> trail
+        end
+      )
+    else
+      url
+    end
+  end
 
   @doc "Redirect to the current request URL (Laravel `redirect()->refresh()`)."
   def refresh do
@@ -291,7 +308,11 @@ defmodule Laravex.Support.Helpers do
   def flash_now(key, value) do
     case Process.get(:laravex_request) do
       nil ->
-        Process.put(:laravex_flash_now, Map.put(Process.get(:laravex_flash_now, %{}), to_string(key), value))
+        Process.put(
+          :laravex_flash_now,
+          Map.put(Process.get(:laravex_flash_now, %{}), to_string(key), value)
+        )
+
         value
 
       request ->

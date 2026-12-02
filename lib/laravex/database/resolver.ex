@@ -34,7 +34,8 @@ defmodule Laravex.Database.Resolver do
     end
   end
 
-  def normalize_name(nil), do: normalize_name(Laravex.Config.Repository.get("database.default", "sqlite"))
+  def normalize_name(nil),
+    do: normalize_name(Laravex.Config.Repository.get("database.default", "sqlite"))
 
   def normalize_name(name) do
     case to_string(name) do
@@ -56,7 +57,12 @@ defmodule Laravex.Database.Resolver do
   defp cli_module(name) when name in ["mysql", "mariadb"], do: Laravex.Database.Adapters.Mysql
 
   defp native_module("sqlite"), do: Laravex.Database.Adapters.Native.Sqlite
-  defp native_module(name) when name in ["pgsql", "postgres"], do: Laravex.Database.Adapters.Native.Postgres
-  defp native_module(name) when name in ["mysql", "mariadb"], do: Laravex.Database.Adapters.Native.Mysql
+
+  defp native_module(name) when name in ["pgsql", "postgres"],
+    do: Laravex.Database.Adapters.Native.Postgres
+
+  defp native_module(name) when name in ["mysql", "mariadb"],
+    do: Laravex.Database.Adapters.Native.Mysql
+
   defp native_module("sqlsrv"), do: Laravex.Database.Adapters.Native.SqlServer
 end

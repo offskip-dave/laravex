@@ -43,5 +43,4 @@ defmodule Laravex.Database.Adapters.Sqlite do
     if status != 0, do: raise("SQLite error: #{output}")
     :ok
   end
-
 end

@@ -100,13 +100,17 @@ defmodule Laravex.View do
   defp replace_isset_empty(contents, assigns) do
     contents
     |> then(fn html ->
-      Regex.replace(~r/@isset\(\s*\$?([a-zA-Z0-9_\.]+)\s*\)(.*?)@endisset/s, html, fn _, key, body ->
+      Regex.replace(~r/@isset\(\s*\$?([a-zA-Z0-9_\.]+)\s*\)(.*?)@endisset/s, html, fn _,
+                                                                                      key,
+                                                                                      body ->
         key = String.trim_leading(key, "$")
         if assign_present?(assigns, key), do: body, else: ""
       end)
     end)
     |> then(fn html ->
-      Regex.replace(~r/@empty\(\s*\$?([a-zA-Z0-9_\.]+)\s*\)(.*?)@endempty/s, html, fn _, key, body ->
+      Regex.replace(~r/@empty\(\s*\$?([a-zA-Z0-9_\.]+)\s*\)(.*?)@endempty/s, html, fn _,
+                                                                                      key,
+                                                                                      body ->
         key = String.trim_leading(key, "$")
         value = get_in_assign(assigns, key)
         if blank_assign?(value), do: body, else: ""
@@ -168,10 +172,14 @@ defmodule Laravex.View do
     parent =
       Enum.reduce_while(parents, assigns, fn part, acc ->
         cond do
-          is_map(acc) and Map.has_key?(acc, part) -> {:cont, Map.get(acc, part)}
+          is_map(acc) and Map.has_key?(acc, part) ->
+            {:cont, Map.get(acc, part)}
+
           is_map(acc) and Map.has_key?(acc, String.to_atom(part)) ->
             {:cont, Map.get(acc, String.to_atom(part))}
-          true -> {:halt, :__missing__}
+
+          true ->
+            {:halt, :__missing__}
         end
       end)
 
@@ -326,8 +334,14 @@ defmodule Laravex.View do
                 |> String.replace("{{ slot }}", slot)
                 |> String.replace("{!! $attributes !!}", attributes_html(component_assigns))
                 |> String.replace("{!! attributes !!}", attributes_html(component_assigns))
-                |> String.replace("{{ $attributes }}", html_escape(attributes_html(component_assigns)))
-                |> String.replace("{{ attributes }}", html_escape(attributes_html(component_assigns)))
+                |> String.replace(
+                  "{{ $attributes }}",
+                  html_escape(attributes_html(component_assigns))
+                )
+                |> String.replace(
+                  "{{ attributes }}",
+                  html_escape(attributes_html(component_assigns))
+                )
                 |> replace_foreach(component_assigns)
                 |> replace_error(component_assigns)
                 |> replace_directives(component_assigns)
@@ -372,9 +386,14 @@ defmodule Laravex.View do
 
   defp attributes_html(assigns) do
     case Map.get(assigns, "attributes") || Map.get(assigns, :attributes) do
-      %Laravex.View.AttributeBag{} = bag -> Laravex.View.AttributeBag.to_html(bag)
-      map when is_map(map) -> Laravex.View.AttributeBag.to_html(Laravex.View.AttributeBag.new(map))
-      _ -> ""
+      %Laravex.View.AttributeBag{} = bag ->
+        Laravex.View.AttributeBag.to_html(bag)
+
+      map when is_map(map) ->
+        Laravex.View.AttributeBag.to_html(Laravex.View.AttributeBag.new(map))
+
+      _ ->
+        ""
     end
   end
 
@@ -389,9 +408,14 @@ defmodule Laravex.View do
         merged =
           Enum.reduce(defaults, assigns, fn {k, default}, acc ->
             cond do
-              Map.has_key?(acc, k) -> acc
-              Map.has_key?(acc, String.to_atom(k)) -> Map.put(acc, k, Map.get(acc, String.to_atom(k)))
-              true -> Map.put(acc, k, escape_attr_default(default))
+              Map.has_key?(acc, k) ->
+                acc
+
+              Map.has_key?(acc, String.to_atom(k)) ->
+                Map.put(acc, k, Map.get(acc, String.to_atom(k)))
+
+              true ->
+                Map.put(acc, k, escape_attr_default(default))
             end
           end)
 
@@ -435,7 +459,11 @@ defmodule Laravex.View do
     case Regex.run(~r/@inject\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]\s*\)/, contents) do
       [full, var, mod_str] ->
         value = resolve_inject(mod_str)
-        apply_inject(String.replace(contents, full, "", global: false), Map.put(assigns, var, value))
+
+        apply_inject(
+          String.replace(contents, full, "", global: false),
+          Map.put(assigns, var, value)
+        )
 
       nil ->
         {contents, assigns}
@@ -629,7 +657,9 @@ defmodule Laravex.View do
       [_, k, "", "", "", num] ->
         {k,
          case Integer.parse(num) do
-           {i, ""} -> i
+           {i, ""} ->
+             i
+
            _ ->
              case Float.parse(num) do
                {f, ""} -> f
@@ -753,7 +783,9 @@ defmodule Laravex.View do
   end
 
   defp replace_include_plain(contents, assigns) do
-    Regex.replace(~r/@include\(['"]([^'"]+)['"](?:,\s*(\[.*?\]))?\)/, contents, fn _, name, attrs_src ->
+    Regex.replace(~r/@include\(['"]([^'"]+)['"](?:,\s*(\[.*?\]))?\)/, contents, fn _,
+                                                                                   name,
+                                                                                   attrs_src ->
       render_include(name, attrs_src, assigns, missing: :comment)
     end)
   end
@@ -850,7 +882,9 @@ defmodule Laravex.View do
   end
 
   defp replace_push_once(contents) do
-    Regex.replace(~r/@pushOnce\(['"]([^'"]+)['"]\)(.*?)@endPushOnce/s, contents, fn _, stack, body ->
+    Regex.replace(~r/@pushOnce\(['"]([^'"]+)['"]\)(.*?)@endPushOnce/s, contents, fn _,
+                                                                                    stack,
+                                                                                    body ->
       body = String.trim(body)
       once_key = {:laravex_push_once, stack, :erlang.phash2(body)}
       seen = Process.get(:laravex_push_once, MapSet.new())
@@ -865,14 +899,18 @@ defmodule Laravex.View do
   end
 
   defp replace_prepend(contents) do
-    Regex.replace(~r/@prepend\(['"]([^'"]+)['"]\)(.*?)@endprepend/s, contents, fn _, stack, body ->
+    Regex.replace(~r/@prepend\(['"]([^'"]+)['"]\)(.*?)@endprepend/s, contents, fn _,
+                                                                                  stack,
+                                                                                  body ->
       push_stack(stack, String.trim(body), :prepend)
       ""
     end)
   end
 
   defp replace_prepend_once(contents) do
-    Regex.replace(~r/@prependOnce\(['"]([^'"]+)['"]\)(.*?)@endPrependOnce/s, contents, fn _, stack, body ->
+    Regex.replace(~r/@prependOnce\(['"]([^'"]+)['"]\)(.*?)@endPrependOnce/s, contents, fn _,
+                                                                                          stack,
+                                                                                          body ->
       body = String.trim(body)
       once_key = {:laravex_prepend_once, stack, :erlang.phash2(body)}
       seen = Process.get(:laravex_prepend_once, MapSet.new())
@@ -947,19 +985,20 @@ defmodule Laravex.View do
   end
 
   defp replace_foreach(contents, assigns) do
-    Regex.replace(~r/@foreach\s*\(\s*\$?(\w+)\s+as\s+\$?(\w+)\s*\)(.*?)@endforeach/s, contents, fn _,
-                                                                                               list_key,
-                                                                                               item_key,
-                                                                                               body ->
-      list = get_in_assign(assigns, list_key) || []
+    Regex.replace(
+      ~r/@foreach\s*\(\s*\$?(\w+)\s+as\s+\$?(\w+)\s*\)(.*?)@endforeach/s,
+      contents,
+      fn _, list_key, item_key, body ->
+        list = get_in_assign(assigns, list_key) || []
 
-      list
-      |> List.wrap()
-      |> Enum.map_join(fn item ->
-        item_assigns = Map.put(assigns, item_key, item)
-        body |> replace_echoes(item_assigns) |> replace_directives(item_assigns)
-      end)
-    end)
+        list
+        |> List.wrap()
+        |> Enum.map_join(fn item ->
+          item_assigns = Map.put(assigns, item_key, item)
+          body |> replace_echoes(item_assigns) |> replace_directives(item_assigns)
+        end)
+      end
+    )
   end
 
   defp replace_auth_directives(contents, assigns) do
