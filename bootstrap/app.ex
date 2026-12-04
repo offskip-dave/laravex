@@ -15,7 +15,15 @@ defmodule Bootstrap.App do
       health: "/up"
     )
     |> Application.with_middleware(fn middleware ->
-      middleware
+      if Laravex.Inertia.installed?(base_path) do
+        Laravex.Http.Middleware.append_to_group(
+          middleware,
+          "web",
+          Laravex.Http.Middleware.HandleInertiaRequests
+        )
+      else
+        middleware
+      end
     end)
     |> Application.with_exceptions(fn exceptions ->
       Exceptions.should_render_json_when(exceptions, fn request ->

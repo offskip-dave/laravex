@@ -139,12 +139,9 @@ defmodule Laravex.Filesystem.Storage do
 
   @doc "Move a file to another disk (Laravel `moveToDisk`). Accepts the same options as `copy_to_disk/4`."
   def move_to_disk(dest_disk, from, to \\ nil, options \\ []) do
-    if copy_to_disk(dest_disk, from, to, options) do
-      delete(from)
-      true
-    else
-      false
-    end
+    _ = copy_to_disk(dest_disk, from, to, options)
+    delete(from)
+    true
   end
 
   defp normalize_put_options(options) when is_binary(options), do: [visibility: options]

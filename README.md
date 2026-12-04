@@ -30,11 +30,11 @@ Laravex eases common tasks used in many web projects, such as:
 
 Drivers default to zero-Hex CLIs/TCP; set `DB_CLIENT=native` / `REDIS_CLIENT=native` (and similar) for pooled Hex clients. See [docs/DEPLOY.md](docs/DEPLOY.md).
 
-Laravex tracks **Laravel 13.x** APIs selectively — recent framework ports are summarized in [docs/FRAMEWORK.md](docs/FRAMEWORK.md); full contributor conventions live in [`AGENTS.md`](AGENTS.md).
+Laravex tracks **Laravel 13.x** APIs selectively — recent framework ports are summarized in [docs/FRAMEWORK.md](docs/FRAMEWORK.md); full contributor conventions live in [`AGENTS.md`](AGENTS.md). Primary SPA frontend is [Inertia](https://inertiajs.com) via `./artisan install:inertia` (React/Vue/Svelte); agent skills (Cursor / Claude Code / Codex / Copilot) + MCP are documented in [docs/AGENTS_TOOLING.md](docs/AGENTS_TOOLING.md).
 
 ## Learning Laravex
 
-The [project wiki](https://github.com/offskip-dave/laravex/wiki) is the documentation home — installation, the request lifecycle, Eloquex, Blade, Artisan, and more. Agent/contributor notes live in [`AGENTS.md`](AGENTS.md). Deployment notes are in [`docs/DEPLOY.md`](docs/DEPLOY.md); Laravel sync notes in [`docs/FRAMEWORK.md`](docs/FRAMEWORK.md).
+The [project wiki](https://github.com/offskip-dave/laravex/wiki) is the documentation home — installation, the request lifecycle, Eloquex, Blade, Artisan, and more. Agent/contributor notes live in [`AGENTS.md`](AGENTS.md). Deployment notes are in [`docs/DEPLOY.md`](docs/DEPLOY.md); Laravel sync notes in [`docs/FRAMEWORK.md`](docs/FRAMEWORK.md); agent skills + MCP in [`docs/AGENTS_TOOLING.md`](docs/AGENTS_TOOLING.md).
 
 If you already know Laravel, start with [Directory Structure](https://github.com/offskip-dave/laravex/wiki/Directory-Structure) and [Limitations](https://github.com/offskip-dave/laravex/wiki/Limitations) so expectations stay honest.
 
@@ -63,7 +63,9 @@ Your application will be available at `http://localhost:8000`. Use a reverse pro
 ./artisan schedule:run
 ./artisan install:api
 ./artisan install:broadcasting
-./artisan install:starter-kit
+./artisan install:inertia --react
+./artisan install:starter-kit --react
+./artisan mcp:serve
 ./artisan tinker
 ```
 

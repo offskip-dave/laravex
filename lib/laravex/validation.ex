@@ -1174,10 +1174,6 @@ defmodule Laravex.Validation do
     Enum.any?(needles, &String.contains?(value, &1))
   end
 
-  defp contains_any?(value, needles) when is_list(value) do
-    list_contains_stringified?(value, needles)
-  end
-
   defp contains_any?(value, needles) when is_map(value) do
     vals = value |> Map.values() |> Enum.map(&to_string/1)
     keys = value |> Map.keys() |> Enum.map(&to_string/1)

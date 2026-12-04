@@ -80,8 +80,6 @@ defmodule Laravex.Http.UrlSigner do
     end
   end
 
-  defp expires_lapsed?(_), do: true
-
   def temporary(path, seconds) when is_integer(seconds) do
     sign(path, expires: System.system_time(:second) + seconds)
   end

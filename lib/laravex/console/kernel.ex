@@ -84,7 +84,10 @@ defmodule Laravex.Console.Kernel do
     "make:scope" => {&__MODULE__.cmd_make_scope/1, "Create an Eloquex query scope"},
     "install:api" => {&__MODULE__.cmd_install_api/1, "Install API routes and tokens"},
     "install:broadcasting" => {&__MODULE__.cmd_install_broadcasting/1, "Install broadcasting"},
-    "install:starter-kit" => {&__MODULE__.cmd_install_starter/1, "Install auth starter kit"}
+    "install:inertia" =>
+      {&__MODULE__.cmd_install_inertia/1, "Install Inertia (React/Vue/Svelte)"},
+    "install:starter-kit" => {&__MODULE__.cmd_install_starter/1, "Install auth starter kit"},
+    "mcp:serve" => {&__MODULE__.cmd_mcp_serve/1, "Start MCP stdio server for agents"}
   }
 
   def main(argv) do
@@ -952,7 +955,9 @@ defmodule Laravex.Console.Kernel do
 
   def cmd_install_api(_), do: Laravex.Install.api()
   def cmd_install_broadcasting(_), do: Laravex.Install.broadcasting()
-  def cmd_install_starter(_), do: Laravex.Install.starter_kit()
+  def cmd_install_inertia(args), do: Laravex.Install.inertia(args)
+  def cmd_install_starter(args), do: Laravex.Install.starter_kit(args)
+  def cmd_mcp_serve(_), do: Laravex.Mcp.Server.serve()
 
   defp usage(cmd, arg) do
     Output.line("<comment>Usage:</comment> artisan <info>#{cmd}</info> #{arg}")

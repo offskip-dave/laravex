@@ -49,6 +49,10 @@ Default RESP over `:gen_tcp`. Set `REDIS_CLIENT=native` for Redix pools; `REDIS_
 
 `BROADCAST_CONNECTION=pubsub` uses a local `Registry` for in-process fan-out (no Reverb/Pusher SaaS).
 
+## Agents / MCP
+
+Optional local agent server: `./artisan mcp:serve` (stdio JSON-RPC). Skills and Cursor MCP config: [`AGENTS_TOOLING.md`](AGENTS_TOOLING.md). Not required in production app processes.
+
 ## Checklist
 
 1. `mix compile --warnings-as-errors` / release build in CI

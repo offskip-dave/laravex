@@ -2,7 +2,9 @@
 
 Laravex is a **Laravel-faithful** Elixir port of the Laravel 13 application skeleton plus a thin Illuminate-shaped runtime. Do **not** introduce Phoenix directory conventions (`lib/my_app_web`, contexts-as-primary UX, `router.ex` as the public app shape).
 
-Recent framework-port notes (what landed from Laravel 13.x): [`docs/FRAMEWORK.md`](docs/FRAMEWORK.md). Deployment: [`docs/DEPLOY.md`](docs/DEPLOY.md).
+Recent framework-port notes (what landed from Laravel 13.x): [`docs/FRAMEWORK.md`](docs/FRAMEWORK.md). Deployment: [`docs/DEPLOY.md`](docs/DEPLOY.md). Agent skills + MCP (Cursor / Claude Code / Codex / Copilot): [`docs/AGENTS_TOOLING.md`](docs/AGENTS_TOOLING.md).
+
+**Frontend:** Blank skeleton stays lean (welcome Blade + mail Blade). Primary SPA path is Inertia via `./artisan install:inertia --react|--vue|--svelte`. Blade remains for mail templates and non-Inertia error pages. `install:starter-kit` defaults to an Inertia stack (prompt / `--react|--vue|--svelte`) with `--blade` for classic auth views.
 
 ## Layout (public)
 
@@ -20,8 +22,8 @@ artisan        # CLI → mix artisan
 lib/laravex/   # Framework runtime (Illuminate analogue)
 ```
 
-Optional installables (`./artisan install:api|broadcasting|starter-kit`) add
-`routes/api.ex`, `routes/auth.ex`, `config/broadcasting.exs`, auth views, etc.
+Optional installables (`./artisan install:api|broadcasting|inertia|starter-kit`) add
+`routes/api.ex`, `routes/auth.ex`, `config/broadcasting.exs` / `config/inertia.exs`, Inertia pages or Blade auth views, etc.
 Do not commit those into the default tree unless the install step is intentional.
 
 ## Commands
@@ -40,13 +42,18 @@ mix compile
 ./artisan tinker
 ./artisan queue:work --once
 ./artisan schedule:run
-./artisan install:api|broadcasting|starter-kit
+./artisan install:api|broadcasting|inertia|starter-kit
+./artisan mcp:serve
 mix test
 ```
+
+`./artisan install:inertia --react|--vue|--svelte` (or interactive select) scaffolds Vite + `resources/js/Pages` + root `app.blade.php`. `./artisan install:starter-kit [--react|--vue|--svelte|--blade]` wires auth on that stack.
 
 `./artisan dev` runs `serve` + `queue:listen` (and `npm run dev` when `package.json` exists), matching Laravel’s `artisan dev`.
 
 Password resets use `Laravex.Auth.Password` + `password_reset_tokens` (wired by `install:starter-kit`).
+
+Inertia: `Laravex.Inertia.render/2`, `share/1`, middleware `HandleInertiaRequests` (web group when installed). Agent MCP: `./artisan mcp:serve` — see [`docs/AGENTS_TOOLING.md`](docs/AGENTS_TOOLING.md).
 
 
 ## Conventions
@@ -68,6 +75,7 @@ Password resets use `Laravex.Auth.Password` + `password_reset_tokens` (wired by 
 ## Out of scope (for now)
 
 - Phoenix generators / LiveView / contexts as the app API
+- Inertia SSR Node adapter, full Breeze-like UI kit
 - Horizon dashboard, remote Reverb/Pusher/Ably SaaS, Octane/Nova/Passport/Scout/Telescope/Socialite
 - Full Illuminate PoC test catalog (thin domain ExUnit under `tests/Unit/<Domain>/` only)
 

@@ -145,7 +145,6 @@ defmodule Laravex.JsonSchema do
   defp type_rules(_, _), do: []
 
   defp maybe_add(rules, true, rule) when is_function(rule, 0), do: rules ++ [rule.()]
-  defp maybe_add(rules, true, rule), do: rules ++ [rule]
   defp maybe_add(rules, false, _), do: rules
 
   defp types_of(schema) do

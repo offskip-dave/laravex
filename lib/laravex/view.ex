@@ -53,6 +53,7 @@ defmodule Laravex.View do
     |> replace_includes(assigns)
     |> replace_components(assigns)
     |> replace_vite()
+    |> replace_inertia(assigns)
     |> replace_csrf(assigns)
     |> replace_method()
     |> replace_selected_checked(assigns)
@@ -682,6 +683,18 @@ defmodule Laravex.View do
 
       Laravex.Vite.tags(assets)
     end)
+  end
+
+  defp replace_inertia(contents, assigns) do
+    page = Map.get(assigns, "page") || Map.get(assigns, :page) || %{}
+    encoded = Laravex.Support.JSON.encode!(page) |> String.replace("'", "&#39;")
+
+    contents
+    |> String.replace("@inertiaHead", "")
+    |> String.replace(
+      "@inertia",
+      ~s(<div id="app" data-page='#{encoded}'></div>)
+    )
   end
 
   defp replace_csrf(contents, assigns) do
