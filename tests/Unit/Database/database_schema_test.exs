@@ -4,9 +4,16 @@ defmodule Tests.Unit.Database.DatabaseSchemaTest do
   alias Laravex.Database.Schema
 
   test "has_table? uses the write connection without changing stickiness" do
+    table = "schema_has_table_probe"
+    Schema.drop_if_exists(table)
+    Schema.create(table, fn t -> Laravex.Database.Blueprint.string(t, "name") end)
+
     Laravex.Database.Connection.forget_record_modification_state()
-    assert Schema.has_table?("users")
+    assert Schema.has_table?(table)
+    refute Schema.has_table?("schema_has_table_missing")
     refute Laravex.Database.Connection.has_modified_records?()
+
+    Schema.drop_if_exists(table)
   end
 
   test "sqlite schema dumps drop shadow tables" do
