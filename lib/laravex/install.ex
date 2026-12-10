@@ -38,6 +38,9 @@ defmodule Laravex.Install do
 
   def broadcasting do
     base = Laravex.Foundation.Application.base_path()
+    File.mkdir_p!(Path.join(base, "config"))
+    File.mkdir_p!(Path.join(base, "routes"))
+    File.mkdir_p!(Path.join([base, "app", "Http", "Controllers"]))
 
     File.write!(Path.join(base, "routes/channels.ex"), """
     defmodule Routes.Channels do
@@ -48,6 +51,10 @@ defmodule Laravex.Install do
           not is_nil(user) and to_string(user.id) == to_string(id)
         end)
 
+        Laravex.Broadcasting.Channel.channel("presence-chat.{room}", fn user, %{"room" => _room} ->
+          %{id: user.id, info: %{name: Map.get(user, :name) || Map.get(user, "name")}}
+        end)
+
         :ok
       end
     end
@@ -55,18 +62,250 @@ defmodule Laravex.Install do
 
     File.write!(Path.join(base, "config/broadcasting.exs"), """
     %{
-      "default" => Laravex.Env.get("BROADCAST_CONNECTION", "log"),
+      "default" => Laravex.Env.get("BROADCAST_CONNECTION", "reverb"),
       "connections" => %{
         "log" => %{"driver" => "log"},
         "null" => %{"driver" => "null"},
-        "reverb" => %{"driver" => "reverb"},
-        "pusher" => %{"driver" => "pusher"},
-        "ably" => %{"driver" => "ably"}
+        "pubsub" => %{"driver" => "pubsub"},
+        "reverb" => %{
+          "driver" => "reverb",
+          "key" => Laravex.Env.get("REVERB_APP_KEY", "laravex-key"),
+          "secret" => Laravex.Env.get("REVERB_APP_SECRET", "laravex-secret"),
+          "app_id" => Laravex.Env.get("REVERB_APP_ID", "laravex"),
+          "options" => %{
+            "host" => Laravex.Env.get("REVERB_HOST", "0.0.0.0"),
+            "port" => Laravex.Env.get("REVERB_PORT", "8080"),
+            "scheme" => Laravex.Env.get("REVERB_SCHEME", "http")
+          }
+        },
+        "pusher" => %{
+          "driver" => "pusher",
+          "key" => Laravex.Env.get("PUSHER_APP_KEY"),
+          "secret" => Laravex.Env.get("PUSHER_APP_SECRET"),
+          "app_id" => Laravex.Env.get("PUSHER_APP_ID"),
+          "options" => %{
+            "cluster" => Laravex.Env.get("PUSHER_APP_CLUSTER", "mt1"),
+            "useTLS" => true
+          }
+        }
       }
     }
     """)
 
+    File.write!(Path.join(base, "config/reverb.exs"), """
+    %{
+      "scaling" => %{"enabled" => Laravex.Env.get("REVERB_SCALING_ENABLED", false)}
+    }
+    """)
+
+    File.write!(Path.join(base, "app/Http/Controllers/broadcast_controller.ex"), """
+    defmodule App.Http.Controllers.BroadcastController do
+      def authenticate(request) do
+        socket_id = Laravex.Http.Request.input(request, "socket_id")
+        channel_name = Laravex.Http.Request.input(request, "channel_name")
+        user = Laravex.Auth.Guard.user(request)
+
+        case Laravex.Broadcasting.Channel.auth_response(socket_id, channel_name, user) do
+          {:ok, payload} -> Laravex.Http.Response.json(payload)
+          {:error, _} -> Laravex.Http.Response.json(%{"message" => "Forbidden"}, 403)
+        end
+      end
+    end
+    """)
+
+    # Append auth route into a small routes/broadcasting.ex module
+    File.write!(Path.join(base, "routes/broadcasting.ex"), """
+    defmodule Routes.Broadcasting do
+      alias Laravex.Routing.Router
+
+      def register do
+        Router.post("/broadcasting/auth", &App.Http.Controllers.BroadcastController.authenticate/1,
+          name: "broadcasting.auth"
+        )
+      end
+    end
+    """)
+
     Output.info("Broadcasting scaffolding installed successfully.")
+    Output.comment("Drivers: reverb (./artisan reverb:start) or pusher (PUSHER_* env).")
+    Output.comment("Echo auth: POST /broadcasting/auth")
+    :ok
+  end
+
+  def horizon do
+    base = Laravex.Foundation.Application.base_path()
+    File.mkdir_p!(Path.join(base, "config"))
+    File.mkdir_p!(Path.join(base, "routes"))
+    File.mkdir_p!(Path.join([base, "resources", "views", "horizon"]))
+    File.mkdir_p!(Path.join([base, "app", "Http", "Controllers"]))
+
+    File.write!(Path.join(base, "config/horizon.exs"), """
+    %{
+      "enabled" => true,
+      "path" => "/horizon",
+      "auth_local_only" => true,
+      "defaults" => %{"queue" => ["default"], "tries" => 3}
+    }
+    """)
+
+    File.write!(Path.join([base, "resources", "views", "horizon", "dashboard.blade.php"]), """
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8">
+      <title>Horizon — Laravex</title>
+      <style>
+        :root { --bg:#0f172a; --card:#1e293b; --fg:#e2e8f0; --accent:#38bdf8; --muted:#94a3b8; }
+        body { margin:0; font-family: ui-sans-serif, system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+        header { padding:1.25rem 2rem; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center; }
+        h1 { margin:0; font-size:1.25rem; letter-spacing:0.04em; }
+        main { padding:2rem; display:grid; gap:1.5rem; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); }
+        .card { background:var(--card); border-radius:8px; padding:1.25rem; }
+        .label { color:var(--muted); font-size:0.75rem; text-transform:uppercase; letter-spacing:0.08em; }
+        .value { font-size:1.75rem; margin-top:0.35rem; color:var(--accent); }
+        table { width:100%; border-collapse:collapse; }
+        th, td { text-align:left; padding:0.5rem 0.35rem; border-bottom:1px solid #334155; font-size:0.875rem; }
+        section.wide { grid-column: 1 / -1; }
+        .status { display:inline-block; padding:0.15rem 0.5rem; border-radius:999px; background:#14532d; color:#bbf7d0; font-size:0.75rem; }
+        .status.paused { background:#713f12; color:#fde68a; }
+        a.btn { color:var(--accent); text-decoration:none; margin-right:0.75rem; }
+      </style>
+    </head>
+    <body>
+      <header>
+        <h1>Horizon</h1>
+        <div>
+          <span class="status {{ status_class }}">{{ status }}</span>
+        </div>
+      </header>
+      <main>
+        <div class="card"><div class="label">Jobs / min</div><div class="value">{{ jobs_per_minute }}</div></div>
+        <div class="card"><div class="label">Completed</div><div class="value">{{ completed }}</div></div>
+        <div class="card"><div class="label">Failed</div><div class="value">{{ failed_count }}</div></div>
+        <div class="card"><div class="label">Avg runtime (ms)</div><div class="value">{{ runtime_ms }}</div></div>
+
+        <section class="card wide">
+          <div class="label">Recent jobs</div>
+          <table>
+            <thead><tr><th>Name</th><th>Queue</th><th>Status</th><th>Runtime</th><th>At</th></tr></thead>
+            <tbody>
+              @foreach($recent_jobs as $job)
+                <tr>
+                  <td>{{ job.name }}</td>
+                  <td>{{ job.queue }}</td>
+                  <td>{{ job.status }}</td>
+                  <td>{{ job.runtime_ms }}</td>
+                  <td>{{ job.at }}</td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
+        </section>
+
+        <section class="card wide">
+          <div class="label">Failed jobs</div>
+          <table>
+            <thead><tr><th>UUID</th><th>Queue</th><th>Exception</th><th>Actions</th></tr></thead>
+            <tbody>
+              @foreach($failed_jobs as $job)
+                <tr>
+                  <td>{{ job.uuid }}</td>
+                  <td>{{ job.queue }}</td>
+                  <td>{{ job.exception }}</td>
+                  <td>
+                    <a class="btn" href="/horizon/failed/{{ job.uuid }}/retry">Retry</a>
+                    <a class="btn" href="/horizon/failed/{{ job.uuid }}/delete">Delete</a>
+                  </td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </body>
+    </html>
+    """)
+
+    File.write!(Path.join(base, "app/Http/Controllers/horizon_controller.ex"), """
+    defmodule App.Http.Controllers.HorizonController do
+      def dashboard(request) do
+        unless Laravex.Horizon.Workbench.auth?(request) do
+          Laravex.Http.Response.json(%{message: "Unauthorized"}, 403)
+        else
+          data = Laravex.Horizon.Workbench.overview()
+          status = to_string(data.status)
+          status_class = if status == "paused", do: "paused", else: ""
+
+          recent =
+            Enum.map(data.recent_jobs || [], fn j ->
+              %{
+                "name" => Map.get(j, :name) || Map.get(j, "name"),
+                "queue" => Map.get(j, :queue) || Map.get(j, "queue"),
+                "status" => Map.get(j, :status) || Map.get(j, "status"),
+                "runtime_ms" => Map.get(j, :runtime_ms) || Map.get(j, "runtime_ms"),
+                "at" => Map.get(j, :at) || Map.get(j, "at")
+              }
+            end)
+
+          failed =
+            Enum.map(data.failed_jobs || [], fn j ->
+              %{
+                "uuid" => Map.get(j, "uuid") || Map.get(j, :uuid),
+                "queue" => Map.get(j, "queue") || Map.get(j, :queue),
+                "exception" =>
+                  (Map.get(j, "exception") || Map.get(j, :exception) || "") |> to_string() |> String.slice(0, 120)
+              }
+            end)
+
+          Laravex.View.make("horizon/dashboard", %{
+            "status" => status,
+            "status_class" => status_class,
+            "jobs_per_minute" => data.jobs_per_minute,
+            "completed" => data.completed,
+            "failed_count" => data.failed_count,
+            "runtime_ms" => data.runtime_ms,
+            "recent_jobs" => recent,
+            "failed_jobs" => failed
+          })
+        end
+      end
+
+      def retry(request) do
+        unless Laravex.Horizon.Workbench.auth?(request) do
+          Laravex.Http.Response.json(%{message: "Unauthorized"}, 403)
+        else
+          id = request.route_params["id"]
+          _ = Laravex.Horizon.Workbench.retry_failed(id)
+          Laravex.Http.Response.redirect("/horizon")
+        end
+      end
+
+      def delete(request) do
+        unless Laravex.Horizon.Workbench.auth?(request) do
+          Laravex.Http.Response.json(%{message: "Unauthorized"}, 403)
+        else
+          id = request.route_params["id"]
+          _ = Laravex.Horizon.Workbench.delete_failed(id)
+          Laravex.Http.Response.redirect("/horizon")
+        end
+      end
+    end
+    """)
+
+    File.write!(Path.join(base, "routes/horizon.ex"), """
+    defmodule Routes.Horizon do
+      alias Laravex.Routing.Router
+
+      def register do
+        Router.get("/horizon", &App.Http.Controllers.HorizonController.dashboard/1, name: "horizon.index")
+        Router.get("/horizon/failed/{id}/retry", &App.Http.Controllers.HorizonController.retry/1)
+        Router.get("/horizon/failed/{id}/delete", &App.Http.Controllers.HorizonController.delete/1)
+      end
+    end
+    """)
+
+    Output.info("Horizon scaffolding installed successfully.")
+    Output.comment("Run: ./artisan horizon   Dashboard: /horizon")
     :ok
   end
 

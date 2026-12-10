@@ -64,6 +64,98 @@ defmodule Laravex.Http.Response do
     new(status, "", [{"location", to}])
   end
 
+  @doc """
+  Keep a redirect on the current origin and rebuild the target from parsed
+  components, dropping userinfo (#62802).
+  """
+  def enforce_same_origin(%__MODULE__{} = response, fallback, opts \\ []) do
+    location =
+      response.headers
+      |> Enum.find_value(fn
+        {k, v} -> if String.downcase(to_string(k)) == "location", do: v
+      end)
+
+    request = Process.get(:laravex_request)
+    rebuilt = rebuild_same_origin(location, request, fallback, opts)
+
+    headers =
+      Enum.map(response.headers, fn {k, v} ->
+        if String.downcase(to_string(k)) == "location", do: {k, rebuilt}, else: {k, v}
+      end)
+
+    %{response | headers: headers}
+  end
+
+  def location(%__MODULE__{headers: headers}) do
+    Enum.find_value(headers, fn {k, v} ->
+      if String.downcase(to_string(k)) == "location", do: v
+    end)
+  end
+
+  defp rebuild_same_origin(target, request, fallback, opts) do
+    validate_scheme = Keyword.get(opts, :validate_scheme, true)
+    validate_port = Keyword.get(opts, :validate_port, true)
+
+    with true <- is_binary(target),
+         %URI{host: host} = parsed when is_binary(host) and host != "" <- URI.parse(target),
+         current <- current_origin(request, parsed),
+         true <- is_binary(current.host) do
+      target_host = String.downcase(host)
+      current_host = String.downcase(current.host)
+
+      scheme_ok = not validate_scheme or parsed.scheme == current.scheme
+      port_ok = not validate_port or effective_port(parsed) == effective_port(current)
+
+      if target_host != current_host or not scheme_ok or not port_ok do
+        fallback
+      else
+        rebuilt = %{parsed | userinfo: nil, host: current_host, authority: nil}
+        URI.to_string(rebuilt)
+      end
+    else
+      _ -> fallback
+    end
+  end
+
+  defp current_origin(nil, _target) do
+    url = Laravex.Config.Repository.get("app.url") || "http://localhost"
+    URI.parse(to_string(url))
+  end
+
+  defp current_origin(request, target) do
+    scheme =
+      case Process.get(:laravex_client_secure) do
+        true -> "https"
+        false -> "http"
+        _ -> target.scheme || "http"
+      end
+
+    host =
+      Process.get(:laravex_client_host) ||
+        Laravex.Http.Request.header(request, "host") ||
+        "localhost"
+
+    host_s = to_string(host)
+
+    {hostname, port} =
+      case String.split(host_s, ":", parts: 2) do
+        [h, p] ->
+          case Integer.parse(p) do
+            {n, ""} -> {h, n}
+            _ -> {host_s, nil}
+          end
+
+        [h] ->
+          {h, nil}
+      end
+
+    %URI{scheme: scheme, host: hostname, port: port}
+  end
+
+  defp effective_port(%URI{port: port, scheme: scheme}) do
+    port || if(scheme == "https", do: 443, else: 80)
+  end
+
   def no_content, do: new(204, "")
 
   def created(data \\ nil) do

@@ -296,8 +296,30 @@ defmodule Laravex.Validation do
     custom = Map.get(msgs, "#{field}.#{rule}") || Map.get(msgs, field)
     base = if is_binary(custom), do: custom, else: msg
 
-    base
-    |> String.replace(":attribute", label)
+    replace_placeholders(base, %{
+      ":attribute" => label,
+      ":Attribute" => label
+    })
+    |> replace_field_label(field, label)
+  end
+
+  # Replace placeholders in a single pass so replacement values are not rewritten (#62762).
+  defp replace_placeholders(message, replacements) when is_binary(message) do
+    pattern =
+      replacements
+      |> Map.keys()
+      |> Enum.map(&Regex.escape/1)
+      |> Enum.join("|")
+
+    if pattern == "" do
+      message
+    else
+      Regex.replace(~r/#{pattern}/, message, fn match -> Map.get(replacements, match, match) end)
+    end
+  end
+
+  defp replace_field_label(message, field, label) do
+    message
     |> String.replace("The #{field} ", "The #{label} ")
     |> String.replace("the #{field} ", "the #{label} ")
     |> String.replace("selected #{field} ", "selected #{label} ")

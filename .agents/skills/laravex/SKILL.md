@@ -33,7 +33,9 @@ mix compile
 ./artisan make:model Post -m
 ./artisan install:inertia --react|--vue|--svelte
 ./artisan install:starter-kit [--react|--vue|--svelte|--blade]
-./artisan install:api | install:broadcasting
+./artisan install:api | install:broadcasting | install:horizon
+./artisan reverb:start
+./artisan horizon
 ./artisan mcp:serve
 mix test
 ```
@@ -44,6 +46,7 @@ mix test
 - Config: `Laravex.Config.Repository.get("app.name")`
 - Models: `use Laravex.Eloquex.Model, table: "…"`
 - Frontend default after install: **Inertia** (React/Vue/Svelte). Blade remains for mail templates and non-Inertia error pages.
+- Realtime: first-party **Reverb** (`BROADCAST_CONNECTION=reverb`) or cloud **Pusher**; queue ops via **Horizon** (`/horizon`).
 - Prefer MCP tool `artisan` / `./artisan` over inventing paths.
 
 Dense reference: [`AGENTS.md`](../../../AGENTS.md), framework sync: [`docs/FRAMEWORK.md`](../../../docs/FRAMEWORK.md), multi-provider skills + MCP: [`docs/AGENTS_TOOLING.md`](../../../docs/AGENTS_TOOLING.md).

@@ -52,6 +52,7 @@ defmodule Laravex.Publish do
           IO.puts("Skipped (exists): #{rel}")
 
         true ->
+          File.mkdir_p!(Path.join(Laravex.Foundation.Application.base_path(), "config"))
           File.mkdir_p!(Path.dirname(dest))
           File.cp!(src, dest)
           IO.puts("Published: #{rel}")

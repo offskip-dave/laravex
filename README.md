@@ -65,6 +65,10 @@ Your application will be available at `http://localhost:8000`. Use a reverse pro
 ./artisan install:broadcasting
 ./artisan install:inertia --react
 ./artisan install:starter-kit --react
+./artisan install:broadcasting
+./artisan reverb:start
+./artisan install:horizon
+./artisan horizon
 ./artisan mcp:serve
 ./artisan tinker
 ```

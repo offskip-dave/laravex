@@ -7,7 +7,11 @@ defmodule Laravex.Support.LazyCollection do
 
   defstruct stream: nil
 
-  def make(enumerable) when is_list(enumerable) or is_map(enumerable) or is_struct(enumerable) do
+  def make(enumerable) when is_map(enumerable) and not is_struct(enumerable) do
+    %__MODULE__{stream: Stream.map(enumerable, fn {k, v} -> {k, v} end)}
+  end
+
+  def make(enumerable) when is_list(enumerable) or is_struct(enumerable) do
     %__MODULE__{stream: Stream.map(enumerable, & &1)}
   end
 
@@ -46,6 +50,43 @@ defmodule Laravex.Support.LazyCollection do
   end
 
   def count(%__MODULE__{stream: stream}), do: Enum.count(stream)
+
+  @doc "Return the only item. Duplicate keys still count as multiple items (#62731)."
+  def sole(%__MODULE__{} = lazy) do
+    items = keyed_items(lazy)
+
+    case items do
+      [{_k, only}] -> only
+      [only] -> only
+      [] -> raise ArgumentError, "Collection is empty (expected exactly one item)."
+      _ -> raise ArgumentError, "Collection has more than one item."
+    end
+  end
+
+  @doc "Keep selected keys, preserving original keys (#62730)."
+  def select(%__MODULE__{} = lazy, keys) when is_list(keys) do
+    wanted = MapSet.new(Enum.map(keys, &to_string/1))
+
+    selected =
+      lazy
+      |> keyed_items()
+      |> Enum.filter(fn
+        {k, _v} -> MapSet.member?(wanted, to_string(k))
+        _ -> false
+      end)
+
+    %__MODULE__{stream: Stream.map(selected, & &1)}
+  end
+
+  defp keyed_items(%__MODULE__{stream: stream}) do
+    stream
+    |> Enum.to_list()
+    |> Enum.with_index()
+    |> Enum.map(fn
+      {{k, v}, _i} -> {k, v}
+      {item, i} -> {i, item}
+    end)
+  end
 
   defimpl Enumerable do
     def count(%{stream: stream}), do: Enumerable.count(stream)

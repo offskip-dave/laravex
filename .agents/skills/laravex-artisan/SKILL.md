@@ -24,6 +24,10 @@ Prefer `./artisan` or the MCP `artisan` tool (allowlisted). Boot via Mix/`./arti
 ./artisan install:inertia --react
 ./artisan install:starter-kit --react
 ./artisan install:api
+./artisan install:broadcasting
+./artisan reverb:start
+./artisan install:horizon
+./artisan horizon
 ./artisan tinker
 ./artisan mcp:serve
 ```

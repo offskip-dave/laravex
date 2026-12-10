@@ -36,6 +36,16 @@ defmodule Tests.Unit.Validation.ValidationValidatorTest do
              Validation.validate(%{"d" => [1, 2]}, %{"d" => ["after:2020-01-01"]})
   end
 
+  test "custom messages replace :attribute without rewriting the label" do
+    assert {:error, errors} =
+             Validation.validate(%{}, %{"name" => "required"},
+               messages: %{"name.required" => "Need :attribute"},
+               attributes: %{"name" => "full name"}
+             )
+
+    assert hd(errors["name"]) =~ "Need full name"
+  end
+
   test "merge_files_with_input lets blank input yield to uploaded files" do
     files = %{"avatar" => %{name: "a.png"}}
     merged = Validation.merge_files_with_input(%{"avatar" => ""}, files)

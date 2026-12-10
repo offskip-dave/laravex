@@ -87,6 +87,13 @@ defmodule Laravex.Console.Kernel do
     "install:inertia" =>
       {&__MODULE__.cmd_install_inertia/1, "Install Inertia (React/Vue/Svelte)"},
     "install:starter-kit" => {&__MODULE__.cmd_install_starter/1, "Install auth starter kit"},
+    "install:horizon" => {&__MODULE__.cmd_install_horizon/1, "Install Horizon dashboard"},
+    "reverb:start" => {&__MODULE__.cmd_reverb_start/1, "Start the Reverb WebSocket server"},
+    "horizon" => {&__MODULE__.cmd_horizon/1, "Start Horizon supervisors"},
+    "horizon:status" => {&__MODULE__.cmd_horizon_status/1, "Show Horizon status"},
+    "horizon:pause" => {&__MODULE__.cmd_horizon_pause/1, "Pause Horizon workers"},
+    "horizon:continue" => {&__MODULE__.cmd_horizon_continue/1, "Continue Horizon workers"},
+    "horizon:terminate" => {&__MODULE__.cmd_horizon_terminate/1, "Terminate Horizon"},
     "mcp:serve" => {&__MODULE__.cmd_mcp_serve/1, "Start MCP stdio server for agents"}
   }
 
@@ -158,7 +165,7 @@ defmodule Laravex.Console.Kernel do
 
       Enum.sort_by(cmds, fn {name, _} -> name end)
       |> Enum.each(fn {name, {_, desc}} ->
-        padded = String.pad_trailing(name, width + 2)
+        padded = name <> String.duplicate(" ", max(width + 2 - Output.display_width(name), 0))
         Output.line("  <info>#{padded}</info>#{desc}")
       end)
     end)
@@ -216,6 +223,13 @@ defmodule Laravex.Console.Kernel do
       %{name: "queue", command: "#{elixir} #{artisan} queue:listen"}
     ]
 
+    base =
+      if to_string(Laravex.Config.Repository.get("broadcasting.default", "log")) == "reverb" do
+        base ++ [%{name: "reverb", command: "#{elixir} #{artisan} reverb:start"}]
+      else
+        base
+      end
+
     package_json = Path.join(Laravex.Foundation.Application.base_path(), "package.json")
 
     if File.exists?(package_json) do
@@ -261,12 +275,11 @@ defmodule Laravex.Console.Kernel do
     end
   end
 
-  def cmd_migrate(_),
-    do:
-      (
-        Laravex.Database.Migrator.migrate()
-        :ok
-      )
+  def cmd_migrate(args) do
+    verbose? = Enum.any?(List.wrap(args), &(&1 in ["-v", "--verbose", "-vv", "-vvv"]))
+    Laravex.Database.Migrator.migrate(verbose: verbose?)
+    :ok
+  end
 
   def cmd_rollback(_),
     do:
@@ -331,7 +344,7 @@ defmodule Laravex.Console.Kernel do
 
       Enum.each(routes, fn r ->
         method = String.pad_trailing(to_string(r.method), 8)
-        uri = String.pad_trailing(to_string(r.uri), 40)
+        uri = r.uri |> to_string() |> format_route_uri() |> pad_display(40)
         name = to_string(r.name || "")
         Output.line("  <info>#{method}</info>#{uri}<fg=yellow>#{name}</>")
       end)
@@ -957,6 +970,53 @@ defmodule Laravex.Console.Kernel do
   def cmd_install_broadcasting(_), do: Laravex.Install.broadcasting()
   def cmd_install_inertia(args), do: Laravex.Install.inertia(args)
   def cmd_install_starter(args), do: Laravex.Install.starter_kit(args)
+  def cmd_install_horizon(_), do: Laravex.Install.horizon()
+
+  def cmd_reverb_start(args) do
+    opts = parse_reverb_opts(args)
+    {:ok, _} = Laravex.Reverb.start(opts)
+    port = Laravex.Reverb.port()
+    Output.info("Reverb server started on <fg=cyan>0.0.0.0:#{port}</>.")
+    Process.sleep(:infinity)
+  end
+
+  defp parse_reverb_opts(args) do
+    Enum.reduce(args, [], fn
+      "--port=" <> p, acc -> Keyword.put(acc, :port, String.to_integer(p))
+      "--host=" <> h, acc -> Keyword.put(acc, :host, h)
+      _, acc -> acc
+    end)
+  end
+
+  def cmd_horizon(_) do
+    {:ok, _} = Laravex.Horizon.start()
+    Output.info("Horizon started.")
+    Process.sleep(:infinity)
+  end
+
+  def cmd_horizon_status(_) do
+    snap = Laravex.Horizon.status()
+    Output.two_column_detail("Status", snap.status)
+    Output.two_column_detail("Jobs/min", snap.jobs_per_minute)
+    Output.two_column_detail("Completed", snap.completed)
+    Output.two_column_detail("Failed", snap.failed_count)
+  end
+
+  def cmd_horizon_pause(_) do
+    Laravex.Horizon.pause()
+    Output.info("Horizon paused.")
+  end
+
+  def cmd_horizon_continue(_) do
+    Laravex.Horizon.continue()
+    Output.info("Horizon continued.")
+  end
+
+  def cmd_horizon_terminate(_) do
+    Laravex.Horizon.terminate()
+    Output.info("Horizon terminated.")
+  end
+
   def cmd_mcp_serve(_), do: Laravex.Mcp.Server.serve()
 
   defp usage(cmd, arg) do
@@ -1090,4 +1150,14 @@ defmodule Laravex.Console.Kernel do
   end
 
   defp describe_schedule_task(_), do: "(callback)"
+
+  # Empty binding fields must not render as `{parameter:}` (#62734).
+  defp format_route_uri(uri) do
+    Regex.replace(~r/\{([^}:]+):\}/, uri, "{\\1}")
+  end
+
+  defp pad_display(text, width) do
+    pad = max(width - Output.display_width(text), 0)
+    text <> String.duplicate(" ", pad)
+  end
 end

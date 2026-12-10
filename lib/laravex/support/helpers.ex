@@ -182,7 +182,16 @@ defmodule Laravex.Support.Helpers do
         to = Map.get(request.session || %{}, "url.intended") || fallback
         request = Laravex.Session.Store.put(request, "url.intended", nil)
         Process.put(:laravex_request, request)
-        redirect(to)
+
+        to
+        |> redirect()
+        |> Laravex.Http.Response.enforce_same_origin(fallback)
+        |> then(fn resp ->
+          case Laravex.Http.Response.location(resp) do
+            ^fallback -> redirect(fallback)
+            _ -> resp
+          end
+        end)
     end
   end
 

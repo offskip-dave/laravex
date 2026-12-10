@@ -33,7 +33,7 @@ defmodule Laravex.Console.Output do
 
     cols = terminal_width()
     # indent (2) + spaces around dots (2) ≈ 4
-    gap = max(cols - 4 - String.length(first_plain) - String.length(second_plain), 1)
+    gap = max(cols - 4 - display_width(first_plain) - display_width(second_plain), 1)
     dots = String.duplicate(".", gap)
 
     line("  #{first_s} <fg=gray>#{dots}</> #{second_s}")
@@ -58,6 +58,31 @@ defmodule Laravex.Console.Output do
     text
     |> String.replace("</>", "")
     |> then(&Regex.replace(~r/<\/?[a-zA-Z0-9_=,;-]+>/, &1, ""))
+  end
+
+  @doc "Terminal display width (wide CJK glyphs count as 2) (#62788)."
+  def display_width(text) when is_binary(text) do
+    text
+    |> String.graphemes()
+    |> Enum.reduce(0, fn g, acc -> acc + grapheme_width(g) end)
+  end
+
+  def display_width(other), do: display_width(to_string(other))
+
+  defp grapheme_width(g) do
+    case String.to_charlist(g) do
+      [cp | _] when cp >= 0x1100 and (cp <= 0x115F or cp == 0x2329 or cp == 0x232A) -> 2
+      [cp | _] when cp >= 0x2E80 and cp <= 0xA4CF and cp != 0x303F -> 2
+      [cp | _] when cp >= 0xAC00 and cp <= 0xD7A3 -> 2
+      [cp | _] when cp >= 0xF900 and cp <= 0xFAFF -> 2
+      [cp | _] when cp >= 0xFE10 and cp <= 0xFE19 -> 2
+      [cp | _] when cp >= 0xFE30 and cp <= 0xFE6F -> 2
+      [cp | _] when cp >= 0xFF00 and cp <= 0xFF60 -> 2
+      [cp | _] when cp >= 0xFFE0 and cp <= 0xFFE6 -> 2
+      [cp | _] when cp >= 0x1F300 and cp <= 0x1FAFF -> 2
+      [cp | _] when cp >= 0x20000 and cp <= 0x3FFFD -> 2
+      _ -> 1
+    end
   end
 
   def terminal_width do

@@ -34,4 +34,32 @@ defmodule Tests.Unit.Http.Middleware.TrustProxiesTest do
     assert {:ok, _} = TrustProxies.handle(req2, [])
     assert is_nil(Process.get(:laravex_client_ip))
   end
+
+  test "valid X-Forwarded-Prefix is kept", %{prev_env: prev_env} do
+    Application.put_env(:laravex, :env, Map.put(prev_env, "TRUSTED_PROXIES", "*"))
+
+    req =
+      struct(Request,
+        peer: "10.0.0.1",
+        headers: %{"x-forwarded-prefix" => "prefix"}
+      )
+
+    assert {:ok, out} = TrustProxies.handle(req, [])
+    assert out.headers["x-forwarded-prefix"] == "/prefix"
+    assert Process.get(:laravex_forwarded_prefix) == "/prefix"
+  end
+
+  test "invalid X-Forwarded-Prefix is ignored", %{prev_env: prev_env} do
+    Application.put_env(:laravex, :env, Map.put(prev_env, "TRUSTED_PROXIES", "*"))
+
+    req =
+      struct(Request,
+        peer: "10.0.0.1",
+        headers: %{"x-forwarded-prefix" => "//evil.example"}
+      )
+
+    assert {:ok, out} = TrustProxies.handle(req, [])
+    refute Map.has_key?(out.headers, "x-forwarded-prefix")
+    assert is_nil(Process.get(:laravex_forwarded_prefix))
+  end
 end

@@ -467,6 +467,16 @@ defmodule Laravex.Support.Collection do
     new(items |> Enum.shuffle() |> Enum.take(n))
   end
 
+  # Do not invoke global functions passed as a string (#62819).
+  def random(%__MODULE__{} = c, n) when is_binary(n) do
+    case Integer.parse(n) do
+      {count, ""} when count >= 0 -> random(c, count)
+      _ -> random(c)
+    end
+  end
+
+  def random(%__MODULE__{} = c, n) when is_function(n), do: random(c)
+
   def pad(%__MODULE__{items: items}, size, value \\ nil) when is_integer(size) do
     abs_size = abs(size)
     current = length(items)

@@ -18,6 +18,55 @@ defmodule Laravex.Translation do
     end)
   end
 
+  @doc "Choose a pluralized translation line (Laravel `Translator::choice`)."
+  def choice(key, number, replace \\ %{}, locale \\ nil) do
+    locale = locale_for_choice(key, locale)
+    line = get(key, replace, locale)
+    choose_plural(line, number)
+  end
+
+  def determine_locales_using(fun) when is_function(fun, 1) do
+    Process.put(:laravex_determine_locales, fun)
+    :ok
+  end
+
+  defp locale_for_choice(key, locale) do
+    locale = locale || Laravex.Config.Repository.get("app.locale", "en")
+    fallback = Laravex.Config.Repository.get("app.fallback_locale", "en")
+
+    candidates =
+      [locale | locale_array(locale)]
+      |> Enum.uniq()
+
+    Enum.find(candidates, fallback, fn candidate -> has?(key, candidate) end)
+  end
+
+  defp locale_array(locale) do
+    base = [to_string(locale)]
+
+    determined =
+      case Process.get(:laravex_determine_locales) do
+        fun when is_function(fun, 1) -> fun.(base)
+        _ -> base
+      end
+
+    determined
+    |> List.wrap()
+    |> Enum.map(&to_string/1)
+  end
+
+  defp choose_plural(line, number) when is_binary(line) do
+    parts = String.split(line, "|")
+
+    cond do
+      length(parts) == 1 -> line
+      number == 1 -> hd(parts) |> String.trim()
+      true -> List.last(parts) |> String.trim()
+    end
+  end
+
+  defp choose_plural(line, _number), do: to_string(line)
+
   def has?(key, locale \\ nil) do
     locale = locale || Laravex.Config.Repository.get("app.locale", "en")
     {group, item} = split_key(key)

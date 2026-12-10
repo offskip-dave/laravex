@@ -50,6 +50,7 @@ defmodule Laravex.View.AttributeBag do
   end
 
   defp render_attr({:raw, value}), do: to_string(value)
+  defp render_attr(value) when is_function(value), do: ""
 
   defp render_attr(value) do
     value

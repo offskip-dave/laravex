@@ -185,20 +185,71 @@ defmodule Laravex.Http.Middleware.TrustProxies do
   """
 
   def handle(request, _opts) do
-    if trusted?(request) do
-      ip = first_forwarded(Laravex.Http.Request.header(request, "x-forwarded-for"))
-      proto = Laravex.Http.Request.header(request, "x-forwarded-proto")
-      host = Laravex.Http.Request.header(request, "x-forwarded-host")
+    request =
+      if trusted?(request) do
+        ip = first_forwarded(Laravex.Http.Request.header(request, "x-forwarded-for"))
+        proto = Laravex.Http.Request.header(request, "x-forwarded-proto")
+        host = Laravex.Http.Request.header(request, "x-forwarded-host")
 
-      if ip, do: Process.put(:laravex_client_ip, ip)
+        if ip, do: Process.put(:laravex_client_ip, ip)
 
-      if proto,
-        do: Process.put(:laravex_client_secure, String.downcase(to_string(proto)) == "https")
+        if proto,
+          do: Process.put(:laravex_client_secure, String.downcase(to_string(proto)) == "https")
 
-      if host, do: Process.put(:laravex_client_host, host)
-    end
+        if host, do: Process.put(:laravex_client_host, host)
+
+        normalize_forwarded_prefix(request)
+      else
+        request
+      end
 
     {:ok, request}
+  end
+
+  # Ignore invalid X-Forwarded-Prefix values from trusted proxies (#62810).
+  defp normalize_forwarded_prefix(request) do
+    case Laravex.Http.Request.header(request, "x-forwarded-prefix") do
+      nil ->
+        Process.delete(:laravex_forwarded_prefix)
+        request
+
+      raw ->
+        prefixes =
+          raw
+          |> to_string()
+          |> String.split(",")
+          |> Enum.map(&normalize_prefix_segment/1)
+
+        if Enum.any?(prefixes, &is_nil/1) do
+          Process.delete(:laravex_forwarded_prefix)
+          headers = Map.delete(request.headers, "x-forwarded-prefix")
+          %{request | headers: headers}
+        else
+          joined = Enum.join(prefixes, ", ")
+          first = prefixes |> List.first() |> Kernel.||("") |> String.trim_trailing("/")
+          first = if first == "/", do: "", else: first
+          Process.put(:laravex_forwarded_prefix, first)
+          headers = Map.put(request.headers, "x-forwarded-prefix", joined)
+          %{request | headers: headers}
+        end
+    end
+  end
+
+  defp normalize_prefix_segment(prefix) do
+    prefix = String.trim(prefix)
+
+    prefix =
+      if prefix != "" and not String.starts_with?(prefix, "/") do
+        "/" <> prefix
+      else
+        prefix
+      end
+
+    if Regex.match?(~r{^(/[A-Za-z0-9\-._~%!$&*+;=:@]+)*/?$}, prefix) do
+      prefix
+    else
+      nil
+    end
   end
 
   defp trusted?(request) do

@@ -36,6 +36,15 @@ defmodule Laravex.TestCase do
     :ok
   end
 
+  @doc "Fake Vite tags and fonts for the current process (#62760)."
+  def without_vite do
+    Laravex.Vite.without()
+  end
+
+  def with_vite do
+    Laravex.Vite.with_vite()
+  end
+
   # --- HTTP verbs -----------------------------------------------------------
 
   def get(path, headers \\ %{}), do: call("GET", path, %{}, headers)
@@ -126,6 +135,49 @@ defmodule Laravex.TestCase do
     end
 
     resp
+  end
+
+  @doc "Assert a validation response is valid, ignoring Content-Type parameters (#62789)."
+  def assert_valid(%Laravex.Http.Response{} = resp) do
+    if json_response?(resp) do
+      assert resp.status in 200..299
+    else
+      assert resp.status in [200, 201, 204, 302, 303]
+    end
+
+    resp
+  end
+
+  def assert_invalid(%Laravex.Http.Response{} = resp, keys \\ nil) do
+    if json_response?(resp) do
+      assert resp.status == 422
+    else
+      assert resp.status in [302, 303, 422]
+    end
+
+    if keys do
+      body = resp.body || ""
+
+      Enum.each(List.wrap(keys), fn key ->
+        assert String.contains?(body, to_string(key))
+      end)
+    end
+
+    resp
+  end
+
+  defp json_response?(%Laravex.Http.Response{} = resp) do
+    ct =
+      resp.headers
+      |> Enum.find_value("", fn {k, v} ->
+        if String.downcase(to_string(k)) == "content-type", do: to_string(v)
+      end)
+      |> String.downcase()
+      |> String.split(";", parts: 2)
+      |> hd()
+      |> String.trim()
+
+    ct == "application/json" or String.ends_with?(ct, "+json")
   end
 
   def assert_json(%Laravex.Http.Response{body: body}, expected \\ nil) do

@@ -467,6 +467,13 @@ defmodule Laravex.Queue.Worker do
     duration_ms = System.monotonic_time(:millisecond) - started_at
     Laravex.Queue.notify_job_duration(job_mod, duration_ms)
 
+    Laravex.Horizon.Metrics.job_finished(%{
+      name: Atom.to_string(job_mod),
+      status: :ok,
+      runtime_ms: duration_ms,
+      queue: "default"
+    })
+
     case soft_timeout?(job_mod, started_at) do
       true ->
         Laravex.Log.Logger.warning("Job #{inspect(job_mod)} exceeded soft timeout/0 limit")

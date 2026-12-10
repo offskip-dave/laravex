@@ -33,17 +33,34 @@ defmodule Laravex.Database.Schema do
   end
 
   def has_table?(table) do
+    # Schema existence checks use the write connection so sticky replicas
+    # do not miss tables created earlier in the same request (#62754).
     rows =
-      Laravex.Database.Connection.query(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
-        [table]
-      )
+      case Laravex.Database.Connection.adapter_name() do
+        name when name in ["mysql", "mariadb"] ->
+          Laravex.Database.Connection.query_write(
+            "SELECT TABLE_NAME AS name FROM information_schema.tables WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+            [table]
+          )
+
+        name when name in ["pgsql", "postgres"] ->
+          Laravex.Database.Connection.query_write(
+            "SELECT tablename AS name FROM pg_tables WHERE tablename = ?",
+            [table]
+          )
+
+        _ ->
+          Laravex.Database.Connection.query_write(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+            [table]
+          )
+      end
 
     rows != []
   end
 
   def has_column?(table, column) do
-    rows = Laravex.Database.Connection.query("PRAGMA table_info(#{table})")
+    rows = Laravex.Database.Connection.query_write("PRAGMA table_info(#{table})")
     Enum.any?(rows, fn row -> Map.get(row, "name") == to_string(column) end)
   rescue
     _ -> false
@@ -51,7 +68,7 @@ defmodule Laravex.Database.Schema do
 
   def has_index?(table, index_name) do
     rows =
-      Laravex.Database.Connection.query(
+      Laravex.Database.Connection.query_write(
         "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name=? AND name=?",
         [table, index_name]
       )
@@ -59,6 +76,20 @@ defmodule Laravex.Database.Schema do
     rows != []
   rescue
     _ -> false
+  end
+
+  @doc "Drop SQLite shadow tables from a schema dump (newer sqlite3 shells) (#62727)."
+  def strip_sqlite_shadow_tables(sql) when is_binary(sql) do
+    sql
+    |> String.split("\n")
+    |> Enum.reject(fn line ->
+      Regex.match?(
+        ~r/CREATE\s+(VIRTUAL\s+)?TABLE\s+.*_(data|idx|content|docsize|config)\b/i,
+        line
+      ) or
+        Regex.match?(~r/INSERT\s+INTO\s+.*_(data|idx|content|docsize|config)\b/i, line)
+    end)
+    |> Enum.join("\n")
   end
 end
 

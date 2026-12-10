@@ -75,6 +75,8 @@ defmodule Laravex.Database.Query do
     }
   end
 
+  def having(%__MODULE__{} = q, column, nil, value), do: having(q, column, "=", value)
+
   def having(%__MODULE__{} = q, column, op, value) do
     %{
       q
@@ -167,6 +169,11 @@ defmodule Laravex.Database.Query do
     %{q | wheres: q.wheres ++ [{"#{column} = ?", value}], bindings: q.bindings ++ [value]}
   end
 
+  # Null operator with a non-null value means `=` and keeps the value (#62807).
+  def where(%__MODULE__{} = q, column, nil, nil), do: where_null(q, column)
+
+  def where(%__MODULE__{} = q, column, nil, value), do: where(q, column, "=", value)
+
   def where(%__MODULE__{} = q, column, op, value) do
     %{q | wheres: q.wheres ++ [{"#{column} #{op} ?", value}], bindings: q.bindings ++ [value]}
   end
@@ -175,12 +182,88 @@ defmodule Laravex.Database.Query do
     %{q | wheres: q.wheres ++ [{:or, "#{column} = ?", value}], bindings: q.bindings ++ [value]}
   end
 
+  def or_where(%__MODULE__{} = q, column, nil, nil), do: or_where_null(q, column)
+
+  def or_where(%__MODULE__{} = q, column, nil, value), do: or_where(q, column, "=", value)
+
   def or_where(%__MODULE__{} = q, column, op, value) do
     %{
       q
       | wheres: q.wheres ++ [{:or, "#{column} #{op} ?", value}],
         bindings: q.bindings ++ [value]
     }
+  end
+
+  @doc "Short-form `whereNot` — second argument is always the value (#62805)."
+  def where_not(%__MODULE__{} = q, column, nil) do
+    %{q | wheres: q.wheres ++ [{"NOT #{column} IS NULL", :skip}]}
+  end
+
+  def where_not(%__MODULE__{} = q, column, value) do
+    %{q | wheres: q.wheres ++ [{"NOT #{column} = ?", value}], bindings: q.bindings ++ [value]}
+  end
+
+  def where_not(%__MODULE__{} = q, column, op, nil) when op in ["=", "==", nil] do
+    where_not(q, column, nil)
+  end
+
+  def where_not(%__MODULE__{} = q, column, op, value) do
+    %{
+      q
+      | wheres: q.wheres ++ [{"NOT #{column} #{op} ?", value}],
+        bindings: q.bindings ++ [value]
+    }
+  end
+
+  def or_where_not(%__MODULE__{} = q, column, nil) do
+    %{q | wheres: q.wheres ++ [{:or, "NOT #{column} IS NULL", :skip}]}
+  end
+
+  def or_where_not(%__MODULE__{} = q, column, value) do
+    %{
+      q
+      | wheres: q.wheres ++ [{:or, "NOT #{column} = ?", value}],
+        bindings: q.bindings ++ [value]
+    }
+  end
+
+  def or_where_not(%__MODULE__{} = q, column, op, value) do
+    %{
+      q
+      | wheres: q.wheres ++ [{:or, "NOT #{column} #{op} ?", value}],
+        bindings: q.bindings ++ [value]
+    }
+  end
+
+  def where_all(%__MODULE__{} = q, columns, value) when is_list(columns) do
+    Enum.reduce(columns, q, fn col, acc -> where(acc, col, value) end)
+  end
+
+  def where_all(%__MODULE__{} = q, columns, op, value) when is_list(columns) do
+    Enum.reduce(columns, q, fn col, acc -> where(acc, col, op, value) end)
+  end
+
+  def or_where_all(%__MODULE__{} = q, columns, value) when is_list(columns) do
+    where_all(q, columns, value)
+  end
+
+  def where_any(%__MODULE__{} = q, columns, value) when is_list(columns) do
+    case columns do
+      [first | rest] ->
+        q = where(q, first, value)
+        Enum.reduce(rest, q, fn col, acc -> or_where(acc, col, value) end)
+
+      [] ->
+        q
+    end
+  end
+
+  def where_none(%__MODULE__{} = q, columns, nil) when is_list(columns) do
+    Enum.reduce(columns, q, fn col, acc -> where_not_null(acc, col) end)
+  end
+
+  def where_none(%__MODULE__{} = q, columns, value) when is_list(columns) do
+    Enum.reduce(columns, q, fn col, acc -> where_not(acc, col, value) end)
   end
 
   def where_null(%__MODULE__{} = q, column) do
@@ -428,11 +511,17 @@ defmodule Laravex.Database.Query do
 
   def where_column(%__MODULE__{} = q, first, second), do: where_column(q, first, "=", second)
 
+  def where_column(%__MODULE__{} = q, first, nil, second),
+    do: where_column(q, first, "=", second)
+
   def where_column(%__MODULE__{} = q, first, op, second) when is_binary(op) do
     %{q | wheres: q.wheres ++ [{"#{first} #{op} #{second}", :skip}]}
   end
 
   def or_where_column(%__MODULE__{} = q, first, second),
+    do: or_where_column(q, first, "=", second)
+
+  def or_where_column(%__MODULE__{} = q, first, nil, second),
     do: or_where_column(q, first, "=", second)
 
   def or_where_column(%__MODULE__{} = q, first, op, second) when is_binary(op) do
@@ -618,6 +707,56 @@ defmodule Laravex.Database.Query do
 
   def insert_all(table, rows) when is_binary(table) and is_list(rows) do
     Enum.map(rows, &insert(table, &1))
+  end
+
+  @doc """
+  Insert-or-ignore and return inserted rows (Laravel `insertOrIgnoreReturning`).
+
+  Supported on SQLite, PostgreSQL, and MariaDB. `$unique_by` is rejected on MariaDB.
+  """
+  def insert_or_ignore_returning(table, rows, returning \\ ["*"], unique_by \\ nil)
+      when is_binary(table) do
+    driver = Laravex.Database.Connection.adapter_name()
+
+    if driver == "mariadb" and not is_nil(unique_by) do
+      raise ArgumentError,
+            "This database engine does not support unique columns for insert or ignore with returning."
+    end
+
+    if driver == "mysql" do
+      raise ArgumentError, "This database engine does not support insertOrIgnoreReturning."
+    end
+
+    rows = rows |> List.wrap() |> Enum.map(&stringify_attrs/1)
+    cols_ret = returning |> List.wrap() |> Enum.map(&to_string/1) |> Enum.join(", ")
+
+    if rows == [] do
+      []
+    else
+      attrs0 = hd(rows)
+      cols = Map.keys(attrs0)
+
+      {groups, vals} =
+        Enum.map_reduce(rows, [], fn attrs, acc ->
+          placeholders = Enum.map_join(cols, ", ", fn _ -> "?" end)
+          {vals, acc} = {Enum.map(cols, &Map.get(attrs, &1)), acc}
+          {"(#{placeholders})", acc ++ vals}
+        end)
+
+      sql =
+        case driver do
+          "mariadb" ->
+            "INSERT IGNORE INTO #{table} (#{Enum.join(cols, ", ")}) VALUES #{Enum.join(groups, ", ")} RETURNING #{cols_ret}"
+
+          name when name in ["pgsql", "postgres"] ->
+            "INSERT INTO #{table} (#{Enum.join(cols, ", ")}) VALUES #{Enum.join(groups, ", ")} ON CONFLICT DO NOTHING RETURNING #{cols_ret}"
+
+          _ ->
+            "INSERT OR IGNORE INTO #{table} (#{Enum.join(cols, ", ")}) VALUES #{Enum.join(groups, ", ")} RETURNING #{cols_ret}"
+        end
+
+      Laravex.Database.Connection.query(sql, vals)
+    end
   end
 
   @doc """

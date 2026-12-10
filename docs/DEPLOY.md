@@ -49,6 +49,17 @@ Default RESP over `:gen_tcp`. Set `REDIS_CLIENT=native` for Redix pools; `REDIS_
 
 `BROADCAST_CONNECTION=pubsub` uses a local `Registry` for in-process fan-out (no Reverb/Pusher SaaS).
 
+## Reverb (WebSockets)
+
+- Run `./artisan reverb:start` (default port `REVERB_PORT=8080`). Proxy WebSocket upgrades to that port; keep app HTTP on Bandit/`serve`.
+- `BROADCAST_CONNECTION=reverb` publishes to the local Hub (or HTTP to Reverb). Set `REVERB_SCALING_ENABLED=true` plus Redis for multi-node fan-out.
+- Cloud alternative: `BROADCAST_CONNECTION=pusher` with `PUSHER_APP_*`.
+
+## Horizon
+
+- Opt-in: `./artisan install:horizon` then `./artisan horizon`. Dashboard at `/horizon` (local env allowed by default).
+- Prefer Redis for metrics retention under load; ETS works for single-node.
+
 ## Agents / MCP
 
 Optional local agent server: `./artisan mcp:serve` (stdio JSON-RPC). Skills and Cursor MCP config: [`AGENTS_TOOLING.md`](AGENTS_TOOLING.md). Not required in production app processes.

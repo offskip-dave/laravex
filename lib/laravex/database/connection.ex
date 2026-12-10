@@ -120,6 +120,13 @@ defmodule Laravex.Database.Connection do
     adapter().query(sql, bindings)
   end
 
+  @doc "Run a read against the write connection (Laravel `selectFromWriteConnection`)."
+  def query_write(sql, bindings \\ []) do
+    without_affecting_stickiness(fn ->
+      adapter().query(sql, bindings)
+    end)
+  end
+
   def execute(sql, bindings \\ []) do
     result = adapter().execute(sql, bindings)
     maybe_mark_write(sql)

@@ -12,4 +12,10 @@ defmodule Tests.Unit.View.AttributeBagTest do
     assert html =~ "title=\"x&quot;onclick=alert(1)\""
     refute html =~ "title=\"x\"onclick"
   end
+
+  test "merge preserves closure defaults" do
+    callback = fn -> "foo" end
+    bag = AttributeBag.new(%{}) |> AttributeBag.merge(%{"callback" => callback})
+    assert AttributeBag.get(bag, "callback") == callback
+  end
 end

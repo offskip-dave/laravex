@@ -15,13 +15,20 @@ defmodule Laravex.Database.Migrator do
     :ok
   end
 
-  def migrate do
+  def migrate(opts \\ []) do
     ensure_repository!()
     pending = pending_migrations()
     batch = next_batch()
+    verbose? = Keyword.get(opts, :verbose, false)
 
     Enum.each(pending, fn {name, mod} ->
-      IO.puts("Migrating: #{name}")
+      if verbose? do
+        IO.puts("  #{name} " <> String.duplicate(".", 8) <> " RUNNING")
+      else
+        IO.puts("Migrating: #{name}")
+      end
+
+      started = System.monotonic_time(:millisecond)
       mod.up()
 
       Laravex.Database.Connection.execute(
@@ -29,7 +36,13 @@ defmodule Laravex.Database.Migrator do
         [name, batch]
       )
 
-      IO.puts("Migrated:  #{name}")
+      elapsed = System.monotonic_time(:millisecond) - started
+
+      if verbose? do
+        IO.puts("  #{name} " <> String.duplicate(".", 8) <> " DONE (#{elapsed}ms)")
+      else
+        IO.puts("Migrated:  #{name}")
+      end
     end)
 
     length(pending)
@@ -70,6 +83,22 @@ defmodule Laravex.Database.Migrator do
 
     Laravex.Database.Connection.execute("DELETE FROM migrations")
     migrate()
+  end
+
+  def dump_sqlite_schema do
+    tables()
+    |> Enum.map(fn table ->
+      case Laravex.Database.Connection.query(
+             "SELECT sql FROM sqlite_master WHERE type='table' AND name=?",
+             [table]
+           ) do
+        [%{"sql" => sql}] when is_binary(sql) -> sql <> ";"
+        _ -> ""
+      end
+    end)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.join("\n")
+    |> Laravex.Database.Schema.strip_sqlite_shadow_tables()
   end
 
   def wipe do

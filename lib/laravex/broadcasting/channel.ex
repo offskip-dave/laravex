@@ -40,24 +40,83 @@ defmodule Laravex.Broadcasting.Channel do
     :ok
   end
 
+  @doc """
+  Authorize a channel. Returns `false`, `true`, or a presence map
+  `%{id: user_id, info: %{...}}` / `%{"id" => ..., "info" => ...}`.
+  """
   def authorize(channel_name, user) when is_binary(channel_name) do
     ensure()
 
-    @table
-    |> :ets.tab2list()
-    |> Enum.find_value(false, fn {pattern, callback} ->
-      case match_pattern(pattern, channel_name) do
-        {:ok, params} ->
-          try do
-            !!callback.(user, params)
-          rescue
-            _ -> false
-          end
+    result =
+      @table
+      |> :ets.tab2list()
+      |> Enum.find_value(fn {pattern, callback} ->
+        case match_pattern(pattern, channel_name) do
+          {:ok, params} ->
+            try do
+              case callback.(user, params) do
+                false -> :deny
+                nil -> :deny
+                true -> {:allow, true}
+                map when is_map(map) -> {:allow, map}
+                _ -> {:allow, true}
+              end
+            rescue
+              _ -> :deny
+            end
 
-        :nomatch ->
-          nil
-      end
-    end)
+          :nomatch ->
+            nil
+        end
+      end)
+
+    case result do
+      {:allow, value} -> value
+      :deny -> false
+      nil -> false
+    end
+  end
+
+  @doc "Build Echo auth JSON for private/presence channels."
+  def auth_response(socket_id, channel_name, user) do
+    cfg = Laravex.Broadcasting.PusherAuth.reverb_config()
+
+    case authorize(channel_name, user) do
+      false ->
+        {:error, :forbidden}
+
+      true ->
+        auth =
+          Laravex.Broadcasting.PusherAuth.socket_auth(
+            cfg.key,
+            cfg.secret,
+            socket_id,
+            channel_name
+          )
+
+        {:ok, %{"auth" => auth}}
+
+      map when is_map(map) ->
+        user_id = Map.get(map, :id) || Map.get(map, "id")
+        info = Map.get(map, :info) || Map.get(map, "info") || %{}
+
+        channel_data =
+          Laravex.Support.JSON.encode!(%{
+            "user_id" => to_string(user_id),
+            "user_info" => info
+          })
+
+        auth =
+          Laravex.Broadcasting.PusherAuth.socket_auth(
+            cfg.key,
+            cfg.secret,
+            socket_id,
+            channel_name,
+            channel_data
+          )
+
+        {:ok, %{"auth" => auth, "channel_data" => channel_data}}
+    end
   end
 
   def all do
@@ -76,7 +135,11 @@ defmodule Laravex.Broadcasting.Channel do
       |> Enum.reduce_while(%{}, fn {pat, val}, params ->
         cond do
           String.starts_with?(pat, "{") and String.ends_with?(pat, "}") ->
-            key = String.trim(pat, "{}")
+            key =
+              pat
+              |> String.trim_leading("{")
+              |> String.trim_trailing("}")
+
             {:cont, Map.put(params, key, val)}
 
           pat == val ->

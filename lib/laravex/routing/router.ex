@@ -172,8 +172,19 @@ defmodule Laravex.Routing.Router do
     [{:named, named}] = :ets.lookup(@meta, :named)
 
     case Map.get(named, to_string(name)) do
-      nil -> raise "Route [#{name}] not defined."
-      pattern -> fill_pattern(pattern, params)
+      nil ->
+        raise "Route [#{name}] not defined."
+
+      pattern ->
+        path = fill_pattern(pattern, params)
+        prefix = Process.get(:laravex_forwarded_prefix)
+
+        if is_binary(prefix) and prefix != "" and is_binary(path) and
+             String.starts_with?(path, "/") do
+          prefix <> path
+        else
+          path
+        end
     end
   end
 

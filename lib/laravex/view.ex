@@ -1269,7 +1269,35 @@ end
 defmodule Laravex.Vite do
   @moduledoc "@vite helper — uses hot file or manifest / direct public paths."
 
+  def without do
+    Process.put(:laravex_without_vite, true)
+    :ok
+  end
+
+  def with_vite do
+    Process.delete(:laravex_without_vite)
+    :ok
+  end
+
+  def fonts(_aliases \\ nil) do
+    if Process.get(:laravex_without_vite, false) do
+      ""
+    else
+      ""
+    end
+  end
+
+  def use_fonts_manifest_filename(_filename), do: __MODULE__
+
   def tags(assets) when is_list(assets) do
+    if Process.get(:laravex_without_vite, false) do
+      ""
+    else
+      tags_unfaked(assets)
+    end
+  end
+
+  defp tags_unfaked(assets) do
     base = Laravex.Foundation.Application.base_path()
     hot = Path.join(base, "public/hot")
 

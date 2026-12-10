@@ -9,7 +9,54 @@ defmodule Laravex.Database.Introspection do
   end
 
   def columns(table) when is_binary(table) do
+    case Laravex.Database.Connection.adapter_name() do
+      "mariadb" -> mariadb_columns(table)
+      name when name in ["mysql"] -> mysql_columns(table)
+      _ -> sqlite_columns(table)
+    end
+  end
+
+  defp sqlite_columns(table) do
     Laravex.Database.Connection.query("PRAGMA table_info(#{quote_ident(table)})")
+  end
+
+  defp mysql_columns(table) do
+    Laravex.Database.Connection.query(
+      "SELECT column_name AS name, data_type AS type_name, column_type AS type FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? ORDER BY ordinal_position",
+      [table]
+    )
+  end
+
+  # MariaDB stores JSON as LONGTEXT plus a json_valid check constraint (#62724).
+  defp mariadb_columns(table) do
+    rows = mysql_columns(table)
+
+    Enum.map(rows, fn row ->
+      name = row["name"] || row["NAME"]
+      type_name = row["type_name"] || row["type"] || ""
+
+      if String.downcase(to_string(type_name)) == "longtext" and mariadb_json_column?(table, name) do
+        row
+        |> Map.put("type_name", "json")
+        |> Map.put("type", "json")
+      else
+        row
+      end
+    end)
+  end
+
+  defp mariadb_json_column?(table, column) do
+    clause = "json_valid(`#{String.replace(to_string(column), "`", "``")}`)"
+
+    rows =
+      Laravex.Database.Connection.query(
+        "SELECT check_clause FROM information_schema.check_constraints WHERE table_name = ? AND check_clause = ?",
+        [table, clause]
+      )
+
+    rows != []
+  rescue
+    _ -> false
   end
 
   def indexes(table) when is_binary(table) do

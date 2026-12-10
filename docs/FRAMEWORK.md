@@ -6,11 +6,24 @@ Laravex tracks **Laravel 13.x** (skeleton `laravel/laravel` + framework `laravel
 
 Contributor surface for “what exists” is [`AGENTS.md`](../AGENTS.md). This page is the short changelog of recent framework ports.
 
+## Recent ports (v13.46.0)
+
+| Area | Notes |
+|---|---|
+| HTTP | Ignore invalid `X-Forwarded-Prefix`; `enforce_same_origin` rebuilds redirect targets and drops userinfo |
+| Query | Null operator on `where`/`having`/`where_column` keeps the value; short-form `where_not` treats the second argument as the value; MariaDB `insert_or_ignore_returning` |
+| Schema | `has_table?` reads the write connection; MariaDB JSON columns report as `json`; SQLite dumps strip shadow tables |
+| Support | `Collection.random` ignores string callables; LazyCollection `sole`/`select`; Process `inherit_stdio/1` |
+| Validation / views | Single-pass `:attribute` replacement; AttributeBag merge keeps function defaults |
+| Console | Verbose migrate RUNNING/DONE lines; `route:list` omits empty binding keys; display-width alignment; `vendor:publish` creates `config/` |
+| Testing / i18n | `without_vite` fakes fonts; `assert_valid`/`assert_invalid` ignore Content-Type parameters; `Translation.choice` honors determined locales |
+
 ## Recent ports (v13.44 → v13.45.x + frontend/agents)
 
 | Area | Notes |
 |---|---|
 | Inertia / agents | `Laravex.Inertia`, `install:inertia` / starter-kit stacks, MCP `mcp:serve`, multi-provider skills (`.agents` / `.cursor` / `.claude` / `.github`) |
+| Reverb / Pusher / Horizon | First-party Reverb (OTP WebSocket + Pusher protocol), `Drivers.Pusher` SaaS, Horizon metrics + Blade `/horizon` dashboard |
 | FormRequest | `model` / `model_or_fail` ignore array IDs; `models` drops nested array IDs |
 | Validation | Extreme scientific exponents rejected; `not_in` numeric-equal; typed `doesnt_contain`; SVG needs explicit allow for `dimensions`; non-string guards on string rules; date compare fails cleanly |
 | HTTP | `Request.is_json?/1`, `prefetch?/1`; `is?/2` pattern lists; JSON exceptions for `api` + `api/*`; TrustProxies `*` = calling peer only; redirect authority backslash normalize; Trim/ConvertEmpty 20 MiB key-byte limit |
@@ -38,6 +51,11 @@ tests/Unit/Filesystem/
 tests/Unit/Console/
 tests/Unit/Inertia/
 tests/Unit/Mcp/
+tests/Unit/Reverb/
+tests/Unit/Horizon/
+tests/Unit/Broadcasting/
+tests/Unit/Translation/
+tests/Unit/Process/
 ```
 
 Add coverage next to the matching domain (e.g. `ValidationNotInRuleTest` → `tests/Unit/Validation/validation_not_in_rule_test.exs`).
