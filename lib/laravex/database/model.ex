@@ -207,7 +207,10 @@ defmodule Laravex.Database.Model do
       end
 
       def upsert(rows, unique_by, update \\ nil) do
-        Laravex.Database.Query.upsert(table_name(), List.wrap(rows), unique_by, update)
+        {rows, update} =
+          Laravex.Database.Model.prepare_upsert(__MODULE__, List.wrap(rows), update)
+
+        Laravex.Database.Query.upsert(table_name(), rows, unique_by, update)
       end
 
       def insert_or_ignore(rows) do
@@ -1678,6 +1681,56 @@ defmodule Laravex.Database.Model do
   end
 
   def fresh(model, _relations), do: model
+
+  @doc """
+  Stamp rows with `updated_at` and ensure it is among upsert update columns
+  unless it already has an explicit keyed value (Laravel #62876).
+  """
+  def prepare_upsert(mod, rows, update) do
+    timestamps? =
+      if function_exported?(mod, :timestamps?, 0), do: mod.timestamps?(), else: true
+
+    if not timestamps? do
+      {rows, update}
+    else
+      now = DateTime.utc_now() |> DateTime.to_iso8601()
+
+      rows =
+        Enum.map(rows, fn attrs ->
+          attrs = stringify(attrs)
+
+          attrs
+          |> Map.put_new("created_at", now)
+          |> Map.put("updated_at", Map.get(attrs, "updated_at") || now)
+        end)
+
+      {rows, add_updated_at_to_upsert_columns(update)}
+    end
+  end
+
+  # Only integer-keyed list entries count as column names — map/keyword values
+  # like `%{"name" => "updated_at"}` must not suppress the timestamp column.
+  defp add_updated_at_to_upsert_columns(nil), do: ["updated_at"]
+
+  defp add_updated_at_to_upsert_columns(map) when is_map(map) do
+    if Map.has_key?(map, "updated_at") or Map.has_key?(map, :updated_at) do
+      map
+    else
+      Map.put(map, "updated_at", true)
+    end
+  end
+
+  defp add_updated_at_to_upsert_columns(list) when is_list(list) do
+    if Keyword.keyword?(list) do
+      if Enum.any?(list, fn {k, _} -> to_string(k) == "updated_at" end) do
+        list
+      else
+        list ++ [updated_at: true]
+      end
+    else
+      if "updated_at" in Enum.map(list, &to_string/1), do: list, else: list ++ ["updated_at"]
+    end
+  end
 
   @doc "Clone the model without persisting; drops id/timestamps by default (Laravel `replicate`)."
   def replicate(model, except \\ [])

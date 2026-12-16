@@ -264,11 +264,19 @@ defmodule Laravex.Mail.Mailer do
   end
 
   defp markdown_to_html(md) when is_binary(md) do
-    md
-    |> String.trim()
-    |> String.split(~r/\n{2,}/)
-    |> Enum.map(&markdown_block/1)
-    |> Enum.join("\n")
+    body =
+      md
+      |> String.trim()
+      |> String.split(~r/\n{2,}/)
+      |> Enum.map(&markdown_block/1)
+      |> Enum.join("\n")
+
+    # Wrap links at word boundaries instead of mid-word (#62889).
+    """
+    <div class="inner-body" style="overflow-wrap:break-word;word-wrap:break-word;">
+    #{body}
+    </div>
+    """
   end
 
   defp markdown_block(block) do

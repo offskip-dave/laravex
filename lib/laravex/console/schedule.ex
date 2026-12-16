@@ -100,36 +100,58 @@ defmodule Laravex.Console.Schedule do
 
   defp run_task(fun, opts) do
     started = System.monotonic_time(:millisecond)
+    background? = Keyword.get(opts, :run_in_background, false) == true
 
-    result =
-      if Keyword.get(opts, :without_overlapping, false) do
-        key = mutex_key(opts)
-        expires = Keyword.get(opts, :expires_at, 3600)
-
-        if acquire_mutex(key, expires) do
-          try do
-            fun.()
-          after
-            release_mutex(key)
-          end
-        else
-          :skipped
-        end
-      else
-        fun.()
-      end
-
-    runtime_s = (System.monotonic_time(:millisecond) - started) / 1000
-    notify_longer_than(opts, runtime_s)
-    result
+    try do
+      result = do_run_task(fun, opts)
+      exit_code = task_exit_code(result)
+      runtime_s = (System.monotonic_time(:millisecond) - started) / 1000
+      # Foreground non-zero exits skip the finished longer-than hook (#62897).
+      notify_longer_than(opts, runtime_s, exit_code, false, background?)
+      result
+    rescue
+      e ->
+        runtime_s = (System.monotonic_time(:millisecond) - started) / 1000
+        notify_longer_than(opts, runtime_s, 1, true, background?)
+        reraise e, __STACKTRACE__
+    end
   end
 
-  defp notify_longer_than(opts, runtime_s) do
+  defp do_run_task(fun, opts) do
+    if Keyword.get(opts, :without_overlapping, false) do
+      key = mutex_key(opts)
+      expires = Keyword.get(opts, :expires_at, 3600)
+
+      if acquire_mutex(key, expires) do
+        try do
+          fun.()
+        after
+          release_mutex(key)
+        end
+      else
+        :skipped
+      end
+    else
+      fun.()
+    end
+  end
+
+  defp task_exit_code(%{exit_code: code}) when is_integer(code), do: code
+  defp task_exit_code({:error, _}), do: 1
+  defp task_exit_code(_), do: 0
+
+  defp notify_longer_than(opts, runtime_s, exit_code, failed?, background?) do
     hooks = Process.get(@longer_key, [])
 
-    Enum.each(hooks, fn {threshold, handler} ->
-      if runtime_s > threshold, do: handler.(opts, runtime_s)
-    end)
+    # Skip the finished report when a foreground command failed with a non-zero
+    # exit — the failure path reports it once (#62897).
+    if not background? and exit_code != 0 and not failed? do
+      :ok
+    else
+      Enum.each(hooks, fn {threshold, handler} ->
+        if runtime_s > threshold, do: handler.(opts, runtime_s)
+      end)
+    end
   rescue
     _ -> :ok
   end

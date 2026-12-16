@@ -16,6 +16,23 @@ defmodule Laravex.Reverb.Hub do
   end
 
   def ensure_registry do
+    case Process.whereis(@registry) do
+      pid when is_pid(pid) ->
+        :ok
+
+      nil ->
+        # Always start the Registry linked to Hub (never to a short-lived subscriber).
+        case Process.whereis(__MODULE__) do
+          hub when is_pid(hub) and hub != self() ->
+            GenServer.call(__MODULE__, :ensure_registry)
+
+          _ ->
+            start_registry!()
+        end
+    end
+  end
+
+  defp start_registry! do
     case Registry.start_link(keys: :duplicate, name: @registry) do
       {:ok, _} -> :ok
       {:error, {:already_started, _}} -> :ok
@@ -66,6 +83,11 @@ defmodule Laravex.Reverb.Hub do
   end
 
   @impl true
+  def handle_call(:ensure_registry, _from, state) do
+    start_registry!()
+    {:reply, :ok, state}
+  end
+
   def handle_call({:subscribe, channel, pid, meta}, _from, state) do
     Process.monitor(pid)
 
@@ -161,14 +183,11 @@ defmodule Laravex.Reverb.Hub do
 
   @impl true
   def handle_info({:DOWN, _ref, :process, pid, _}, state) do
+    # Registry drops the dead pid's entries automatically; only clean presence/sockets.
     channels =
       Registry.select(@registry, [
         {{:"$1", :"$2", :"$3"}, [{:==, :"$2", pid}], [:"$1"]}
       ])
-
-    Enum.each(channels, fn ch ->
-      Registry.unregister_match(@registry, ch, :_)
-    end)
 
     state =
       Enum.reduce(channels, state, fn ch, acc ->

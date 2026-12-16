@@ -796,11 +796,7 @@ defmodule Laravex.Database.Query do
       vals = Enum.map(cols, &Map.get(attrs, &1))
       placeholders = Enum.map_join(cols, ", ", fn _ -> "?" end)
 
-      update_cols =
-        case update do
-          nil -> Enum.reject(cols, &(&1 in unique_by))
-          list -> list |> List.wrap() |> Enum.map(&to_string/1)
-        end
+      update_cols = upsert_update_columns(update, cols, unique_by)
 
       conflict = Enum.join(unique_by, ", ")
 
@@ -817,6 +813,22 @@ defmodule Laravex.Database.Query do
     end)
 
     :ok
+  end
+
+  # Only integer-keyed list entries are column names; map/keyword keys are columns
+  # and their values must not be mistaken for column names (#62876).
+  defp upsert_update_columns(nil, cols, unique_by), do: Enum.reject(cols, &(&1 in unique_by))
+
+  defp upsert_update_columns(map, _cols, _unique_by) when is_map(map) do
+    map |> Map.keys() |> Enum.map(&to_string/1)
+  end
+
+  defp upsert_update_columns(list, _cols, _unique_by) when is_list(list) do
+    if Keyword.keyword?(list) do
+      Enum.map(list, fn {k, _} -> to_string(k) end)
+    else
+      Enum.map(list, &to_string/1)
+    end
   end
 
   defp stringify_attrs(attrs) when is_map(attrs) do

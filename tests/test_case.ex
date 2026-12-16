@@ -102,8 +102,28 @@ defmodule Laravex.TestCase do
 
   # --- assertions -----------------------------------------------------------
 
-  def assert_status(%Laravex.Http.Response{status: status}, expected) do
-    assert status == expected
+  def assert_status(%Laravex.Http.Response{status: status} = resp, expected) do
+    if status == expected do
+      assert true
+    else
+      flunk(status_failure_message(resp, expected, status))
+    end
+  end
+
+  defp status_failure_message(resp, expected, status) do
+    base = "Expected response status code [#{expected}] but received #{status}"
+
+    if json_response?(resp) do
+      case Laravex.Support.JSON.decode(resp.body || "") do
+        {:ok, %{"errors" => errors}} ->
+          base <> "\nJSON errors: " <> inspect(errors)
+
+        _ ->
+          base
+      end
+    else
+      base
+    end
   end
 
   def assert_ok(%Laravex.Http.Response{} = resp), do: assert_status(resp, 200)

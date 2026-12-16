@@ -26,6 +26,7 @@ defmodule Laravex.Tests.Unit.Reverb.ReverbHubTest do
     subscriber =
       spawn(fn ->
         Hub.subscribe(channel, %{})
+        send(parent, :subscribed)
 
         receive do
           {:reverb_event, ^channel, "OrderShipped", data} ->
@@ -35,7 +36,7 @@ defmodule Laravex.Tests.Unit.Reverb.ReverbHubTest do
         end
       end)
 
-    Process.sleep(50)
+    assert_receive :subscribed, 1_000
     Hub.publish(channel, "OrderShipped", %{"id" => 1}, local_only: true)
 
     assert_receive {:got, %{"id" => 1}}, 1_000
@@ -54,6 +55,7 @@ defmodule Laravex.Tests.Unit.Reverb.ReverbHubTest do
 
     spawn(fn ->
       Hub.subscribe(channel, %{})
+      send(parent, :subscribed)
 
       receive do
         {:reverb_event, ^channel, "Hi", _} -> send(parent, :ok)
@@ -62,7 +64,7 @@ defmodule Laravex.Tests.Unit.Reverb.ReverbHubTest do
       end
     end)
 
-    Process.sleep(50)
+    assert_receive :subscribed, 1_000
     cfg = PusherAuth.reverb_config()
     path = "/apps/#{cfg.app_id}/events"
     body = Laravex.Support.JSON.encode!(%{name: "Hi", channels: [channel], data: %{}})

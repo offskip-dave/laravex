@@ -45,6 +45,32 @@ defmodule Laravex.Support.Collection do
   def filter(%__MODULE__{items: items}, fun), do: new(Enum.filter(items, fun))
   def reject(%__MODULE__{items: items}, fun), do: new(Enum.reject(items, fun))
 
+  @doc "Spread each chunk into the callback without mutating the chunk (#62955)."
+  def each_spread(%__MODULE__{items: items} = c, fun) when is_function(fun) do
+    items
+    |> Enum.with_index()
+    |> Enum.each(fn {chunk, key} ->
+      apply(fun, spread_args(chunk, key))
+    end)
+
+    c
+  end
+
+  @doc "Map each chunk by spreading into the callback without mutating the chunk (#62955)."
+  def map_spread(%__MODULE__{items: items}, fun) when is_function(fun) do
+    new(
+      items
+      |> Enum.with_index()
+      |> Enum.map(fn {chunk, key} ->
+        apply(fun, spread_args(chunk, key))
+      end)
+    )
+  end
+
+  defp spread_args(%__MODULE__{items: items}, key), do: items ++ [key]
+  defp spread_args(list, key) when is_list(list), do: list ++ [key]
+  defp spread_args(other, key), do: [other, key]
+
   def each(%__MODULE__{items: items} = c, fun) do
     Enum.each(items, fun)
     c

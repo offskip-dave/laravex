@@ -6,6 +6,16 @@ Laravex tracks **Laravel 13.x** (skeleton `laravel/laravel` + framework `laravel
 
 Contributor surface for “what exists” is [`AGENTS.md`](../AGENTS.md). This page is the short changelog of recent framework ports.
 
+## Recent ports (v13.47.0)
+
+| Area | Notes |
+|---|---|
+| Validation | Exclude rules target concrete wildcard paths (incl. dotted/`*` map keys); date compares use wildcard field values |
+| Database | Upsert keeps `updated_at` when update values equal that name; MariaDB column introspection constrains check_constraints |
+| Support | `Collection.each_spread`/`map_spread` do not mutate chunks; `Arr` list-index + encoded path segments |
+| Console / Bus | `Output.alert` uses display width; schedule longer-than skips double-report on foreground non-zero exit; `Bus.assert_batched_job` |
+| Mail / testing | Markdown HTML wraps links with `overflow-wrap`; `assert_status` includes JSON errors ignoring Content-Type params |
+
 ## Recent ports (v13.46.0)
 
 | Area | Notes |
@@ -56,6 +66,7 @@ tests/Unit/Horizon/
 tests/Unit/Broadcasting/
 tests/Unit/Translation/
 tests/Unit/Process/
+tests/Unit/Bus/
 ```
 
 Add coverage next to the matching domain (e.g. `ValidationNotInRuleTest` → `tests/Unit/Validation/validation_not_in_rule_test.exs`).

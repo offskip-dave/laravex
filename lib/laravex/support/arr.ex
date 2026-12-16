@@ -5,12 +5,23 @@ defmodule Laravex.Support.Arr do
     parts = key |> to_string() |> String.split(".")
 
     Enum.reduce_while(parts, map, fn part, acc ->
+      part = decode_path_segment(part)
+
       cond do
         is_map(acc) and Map.has_key?(acc, part) ->
           {:cont, Map.get(acc, part)}
 
         is_map(acc) and Map.has_key?(acc, String.to_atom(part)) ->
           {:cont, Map.get(acc, String.to_atom(part))}
+
+        is_list(acc) ->
+          case Integer.parse(part) do
+            {idx, ""} when idx >= 0 and idx < length(acc) ->
+              {:cont, Enum.at(acc, idx)}
+
+            _ ->
+              {:halt, default}
+          end
 
         true ->
           {:halt, default}
@@ -32,6 +43,33 @@ defmodule Laravex.Support.Arr do
     parts = key |> to_string() |> String.split(".")
     delete_nested(map, parts)
   end
+
+  @doc false
+  def encode_path_segment(key) when is_binary(key) do
+    if String.contains?(key, ".") or String.contains?(key, "*") or key == "" do
+      "__k" <> Base.encode16(key, case: :lower) <> "__"
+    else
+      key
+    end
+  end
+
+  def encode_path_segment(key), do: encode_path_segment(to_string(key))
+
+  @doc false
+  def decode_path_segment("__k" <> rest) do
+    case Regex.run(~r/^([0-9a-f]+)__$/i, rest) do
+      [_, hex] ->
+        case Base.decode16(hex, case: :mixed) do
+          {:ok, key} -> key
+          :error -> "__k" <> rest
+        end
+
+      _ ->
+        "__k" <> rest
+    end
+  end
+
+  def decode_path_segment(segment), do: segment
 
   def dot(map, prepend \\ "") when is_map(map) do
     Enum.reduce(map, %{}, fn {k, v}, acc ->
@@ -164,29 +202,87 @@ defmodule Laravex.Support.Arr do
     end)
   end
 
-  defp put_nested(map, [key], value) do
-    Map.put(map, key, value)
+  defp put_nested(container, [key], value) do
+    key = decode_path_segment(key)
+    put_child(container, key, value)
   end
 
-  defp put_nested(map, [key | rest], value) do
-    child = Map.get(map, key) || Map.get(map, String.to_atom(key)) || %{}
-    child = if is_map(child), do: child, else: %{}
-    Map.put(map, key, put_nested(child, rest, value))
+  defp put_nested(container, [key | rest], value) do
+    key = decode_path_segment(key)
+    child = get_child(container, key)
+
+    child =
+      cond do
+        is_map(child) or is_list(child) -> child
+        match?({_, ""}, Integer.parse(hd(rest))) -> []
+        true -> %{}
+      end
+
+    put_child(container, key, put_nested(child, rest, value))
   end
 
-  defp delete_nested(map, [key]) do
+  defp delete_nested(container, [key]) do
+    key = decode_path_segment(key)
+    drop_child(container, key)
+  end
+
+  defp delete_nested(container, [key | rest]) do
+    key = decode_path_segment(key)
+    child = get_child(container, key)
+
+    cond do
+      is_map(child) or is_list(child) ->
+        put_child(container, key, delete_nested(child, rest))
+
+      true ->
+        container
+    end
+  end
+
+  defp get_child(map, key) when is_map(map) do
+    Map.get(map, key) || Map.get(map, safe_atom(key))
+  end
+
+  defp get_child(list, key) when is_list(list) do
+    case Integer.parse(to_string(key)) do
+      {idx, ""} when idx >= 0 and idx < length(list) -> Enum.at(list, idx)
+      _ -> nil
+    end
+  end
+
+  defp get_child(_, _), do: nil
+
+  defp put_child(map, key, value) when is_map(map), do: Map.put(map, key, value)
+
+  defp put_child(list, key, value) when is_list(list) do
+    case Integer.parse(to_string(key)) do
+      {idx, ""} when idx >= 0 ->
+        list =
+          if idx >= length(list),
+            do: list ++ List.duplicate(nil, idx - length(list) + 1),
+            else: list
+
+        List.replace_at(list, idx, value)
+
+      _ ->
+        list
+    end
+  end
+
+  defp put_child(_, _key, value), do: value
+
+  defp drop_child(map, key) when is_map(map) do
     Map.delete(map, key) |> Map.delete(safe_atom(key))
   end
 
-  defp delete_nested(map, [key | rest]) do
-    child = Map.get(map, key) || Map.get(map, safe_atom(key))
-
-    if is_map(child) do
-      Map.put(map, key, delete_nested(child, rest))
-    else
-      map
+  defp drop_child(list, key) when is_list(list) do
+    case Integer.parse(to_string(key)) do
+      {idx, ""} when idx >= 0 and idx < length(list) -> List.delete_at(list, idx)
+      _ -> list
     end
   end
+
+  defp drop_child(other, _), do: other
 
   defp safe_atom(key) do
     String.to_existing_atom(key)

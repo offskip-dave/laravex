@@ -39,6 +39,53 @@ defmodule Laravex.Bus do
     not assert_dispatched(fun)
   end
 
+  @doc """
+  Assert a job was included in a recorded batch (Laravel `Bus::assertBatchedJob`).
+  """
+  def assert_batched_job(job_mod, callback \\ nil) when is_atom(job_mod) do
+    jobs = batched_jobs(job_mod, callback)
+
+    case callback do
+      n when is_integer(n) ->
+        length(jobs) == n
+
+      _ ->
+        jobs != []
+    end
+  end
+
+  def batched_jobs(job_mod, callback \\ nil) when is_atom(job_mod) do
+    dispatched()
+    |> Enum.flat_map(fn
+      {:batch, jobs, _opts} -> List.wrap(jobs) |> List.flatten()
+      _ -> []
+    end)
+    |> Enum.filter(fn
+      {^job_mod, args} -> match_batched_callback(callback, job_mod, args)
+      ^job_mod -> match_batched_callback(callback, job_mod, [])
+      _ -> false
+    end)
+  end
+
+  defp match_batched_callback(nil, _mod, _args), do: true
+  defp match_batched_callback(n, _mod, _args) when is_integer(n), do: true
+
+  defp match_batched_callback(fun, mod, args) when is_function(fun, 1) do
+    fun.({mod, args})
+  end
+
+  defp match_batched_callback(attrs, _mod, args) when is_map(attrs) do
+    args_map =
+      case args do
+        [map] when is_map(map) -> Map.new(map, fn {k, v} -> {to_string(k), v} end)
+        _ -> %{}
+      end
+
+    Enum.all?(attrs, fn {k, v} -> Map.get(args_map, to_string(k)) == v end)
+  end
+
+  defp match_batched_callback(_, _, _), do: true
+
   defp fake?, do: Process.get(@fake_key, false) == true
 
   defp record(entry) do

@@ -18,6 +18,19 @@ defmodule Laravex.Console.Output do
   def error(msg), do: IO.puts(:stderr, paint(" <fg=white;bg=red;options=bold> ERROR </> #{msg}"))
   def warn(msg), do: badge("WARN", "yellow", msg)
 
+  @doc "Laravel-style alert box sized with display width (#62963)."
+  def alert(msg) do
+    plain = strip_tags(to_string(msg))
+    length = display_width(plain) + 12
+    border = String.duplicate("*", length)
+    # Pad the message line so its display width matches the border.
+    inner = "* #{msg} *"
+    pad = max(length - display_width(strip_tags(inner)), 0)
+    comment(border)
+    comment(inner <> String.duplicate(" ", pad))
+    comment(border)
+  end
+
   @doc "Laravel-style section title (green bold)."
   def section(title) do
     writeln()

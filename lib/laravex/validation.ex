@@ -14,8 +14,10 @@ defmodule Laravex.Validation do
   end
 
   def validate(data, rules, opts \\ []) when is_map(data) and is_map(rules) do
-    {rules, excluded} = apply_exclusions(data, rules)
+    # Expand wildcards first so exclude rules target concrete paths, including
+    # map keys that contain dots or asterisks (#62858).
     rules = expand_nested_rules(data, rules)
+    {rules, excluded} = apply_exclusions(data, rules)
 
     errors =
       Enum.reduce(rules, %{}, fn {field, rule_spec}, acc ->
@@ -32,9 +34,9 @@ defmodule Laravex.Validation do
 
     if map_size(errors) == 0 do
       validated =
-        data
-        |> only_rule_keys(rules)
-        |> Map.reject(fn {k, _} -> MapSet.member?(excluded, to_string(k)) end)
+        Enum.reduce(MapSet.to_list(excluded), only_rule_keys(data, rules), fn path, acc ->
+          Laravex.Support.Arr.forget(acc, path)
+        end)
 
       {:ok, validated}
     else
@@ -137,7 +139,8 @@ defmodule Laravex.Validation do
       list = normalize_rules(spec)
       {exclude_rules, other_rules} = Enum.split_with(list, &exclude_rule?/1)
 
-      if Enum.any?(exclude_rules, &exclude_applies?(&1, data)) do
+      if Enum.any?(exclude_rules, &exclude_applies?(&1, data, field)) do
+        # Exclude the concrete attribute path (placeholder-safe) (#62858).
         {kept, MapSet.put(excluded, field)}
       else
         {Map.put(kept, field, other_rules), excluded}
@@ -152,9 +155,9 @@ defmodule Laravex.Validation do
   defp exclude_rule?("exclude"), do: true
   defp exclude_rule?(_), do: false
 
-  defp exclude_applies?("exclude", _data), do: true
+  defp exclude_applies?("exclude", _data, _field), do: true
 
-  defp exclude_applies?("exclude_if:" <> rest, data) do
+  defp exclude_applies?("exclude_if:" <> rest, data, _field) do
     case String.split(rest, ",", parts: 2) do
       [other, expected] ->
         to_string(field_value(data, String.trim(other)) || "") == String.trim(expected)
@@ -164,7 +167,7 @@ defmodule Laravex.Validation do
     end
   end
 
-  defp exclude_applies?("exclude_unless:" <> rest, data) do
+  defp exclude_applies?("exclude_unless:" <> rest, data, _field) do
     case String.split(rest, ",", parts: 2) do
       [other, expected] ->
         to_string(field_value(data, String.trim(other)) || "") != String.trim(expected)
@@ -174,21 +177,21 @@ defmodule Laravex.Validation do
     end
   end
 
-  defp exclude_applies?("exclude_with:" <> rest, data) do
+  defp exclude_applies?("exclude_with:" <> rest, data, _field) do
     rest
     |> String.split(",")
     |> Enum.map(&String.trim/1)
     |> Enum.any?(&filled_field?(data, &1))
   end
 
-  defp exclude_applies?("exclude_without:" <> rest, data) do
+  defp exclude_applies?("exclude_without:" <> rest, data, _field) do
     rest
     |> String.split(",")
     |> Enum.map(&String.trim/1)
     |> Enum.any?(&(not filled_field?(data, &1)))
   end
 
-  defp exclude_applies?(_, _), do: false
+  defp exclude_applies?(_, _, _), do: false
 
   defp expand_nested_rules(data, rules) do
     Enum.reduce(rules, %{}, fn {field, spec}, acc ->
@@ -205,7 +208,46 @@ defmodule Laravex.Validation do
   defp expand_wildcard(data, pattern, spec) do
     pattern
     |> concrete_paths(data)
-    |> Map.new(fn path -> {path, spec} end)
+    |> Map.new(fn path ->
+      {path, rewrite_wildcard_rule_params(spec, pattern, path)}
+    end)
+  end
+
+  # Rewrite `foo.*.bar` references inside rules to the concrete path segments (#62928).
+  defp rewrite_wildcard_rule_params(spec, pattern, path) do
+    pattern_parts = String.split(pattern, ".")
+    path_parts = String.split(path, ".")
+
+    replacements =
+      pattern_parts
+      |> Enum.with_index()
+      |> Enum.filter(fn {part, _} -> part == "*" end)
+      |> Enum.map(fn {_, idx} -> {idx, Enum.at(path_parts, idx)} end)
+
+    rewrite_fun = fn text ->
+      Enum.reduce(replacements, text, fn {idx, _segment}, acc ->
+        # Replace the Nth "*" that aligns with the field pattern's wildcard slots
+        # by rewriting sibling refs that share the same leading pattern.
+        leading = pattern_parts |> Enum.take(idx) |> Enum.join(".")
+        leading = if leading == "", do: "*", else: leading <> ".*"
+
+        concrete_leading =
+          path_parts |> Enum.take(idx + 1) |> Enum.join(".")
+
+        String.replace(acc, leading, concrete_leading)
+      end)
+    end
+
+    case spec do
+      bin when is_binary(bin) ->
+        rewrite_fun.(bin)
+
+      list when is_list(list) ->
+        Enum.map(list, fn item -> if is_binary(item), do: rewrite_fun.(item), else: item end)
+
+      other ->
+        other
+    end
   end
 
   defp concrete_paths(pattern, data) do
@@ -222,15 +264,33 @@ defmodule Laravex.Validation do
     end)
   end
 
+  defp do_concrete(["*" | rest], data, acc) when is_map(data) do
+    Enum.flat_map(data, fn {k, item} ->
+      segment = Laravex.Support.Arr.encode_path_segment(k)
+      do_concrete(rest, item, [segment | acc])
+    end)
+  end
+
   defp do_concrete(["*" | _rest], _data, _acc), do: []
 
   defp do_concrete([part | rest], data, acc) when is_map(data) do
+    part = Laravex.Support.Arr.decode_path_segment(part)
     value = Map.get(data, part) || Map.get(data, String.to_atom(part))
 
     if is_nil(value) and rest != [] do
       []
     else
-      do_concrete(rest, value, [part | acc])
+      do_concrete(rest, value, [Laravex.Support.Arr.encode_path_segment(part) | acc])
+    end
+  end
+
+  defp do_concrete([part | rest], data, acc) when is_list(data) do
+    case Integer.parse(part) do
+      {idx, ""} when idx >= 0 and idx < length(data) ->
+        do_concrete(rest, Enum.at(data, idx), [part | acc])
+
+      _ ->
+        if rest == [], do: [Enum.join(Enum.reverse([part | acc]), ".")], else: []
     end
   end
 
@@ -1882,7 +1942,19 @@ defmodule Laravex.Validation do
 
   defp date_compare_rule(field, value, data, other, op) do
     left = parse_comparable_date(value)
-    right = parse_comparable_date(data_get(data, other) || other)
+
+    # Prefer field values when the other side is (or was) a wildcard field (#62928).
+    right =
+      cond do
+        String.contains?(other, "*") ->
+          parse_comparable_date(data_get(data, other))
+
+        field_present?(data, other) ->
+          parse_comparable_date(data_get(data, other))
+
+        true ->
+          parse_comparable_date(other)
+      end
 
     # Non-date values fail comparison instead of raising (#62630).
     if is_nil(left) or is_nil(right) do
